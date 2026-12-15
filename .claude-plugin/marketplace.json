@@ -5,14 +5,14 @@
   },
   "metadata": {
     "description": "General-purpose agent skills for software delivery.",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "plugins": [
     {
       "name": "dipesh-task-planner-skill",
       "source": "./plugins/dipesh-task-planner-skill",
       "description": "Understand \u2192 recall \u2192 ask \u2192 plan (one approval) \u2192 execute in parallel waves \u2192 verify \u2192 hand over. Works in any repo.",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "category": "development",
       "keywords": [
         "workflow",
@@ -33,6 +33,19 @@
         "playwright",
         "automation",
         "openjev"
+      ]
+    },
+    {
+      "name": "dipesh-agent-memory",
+      "source": "./plugins/dipesh-agent-memory",
+      "description": "A memory the agent writes and searches itself: durable facts, thick notes per subject, scripts for repeated procedures, open problems, a look back after long work. Ideas from mote.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "keywords": [
+        "memory",
+        "self-improvement",
+        "recall",
+        "notes"
       ]
     },
     {
