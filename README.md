@@ -8,6 +8,7 @@ General-purpose [Agent Skills](https://docs.claude.com/en/docs/claude-code/skill
 |---|---|
 | [`dipesh-task-planner-skill`](plugins/dipesh-task-planner-skill/skills/dipesh-task-planner-skill/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
 | [`dipesh-browser-control`](plugins/dipesh-browser-control/skills/dipesh-browser-control/SKILL.md) | Lets the agent drive a real browser through one CLI (`bc`): finds every installed browser and profile (Chrome, Edge, Brave, Vivaldi, Opera, Chromium, Firefox), uses a **copy** of the profile you pick or a standalone browser, runs on Playwright and sees into shadow DOM and iframes. It fills whole forms in one verified call, and can use a decision model (local **OpenJev-1.7B/4B**, local **Kev-0.6B browser-use**, or the hosted **Jev API**) to `ask` yes/choose/rate questions about the page or `act` (pick, execute, verify), with confidence thresholds and no silent guessing (ideas from [PlayJev](https://github.com/filedcom/playjev)). It learns site recipes and past mistakes into project-level or user-level memory linked from `CLAUDE.md` / `AGENTS.md`. |
+| [`dipesh-agent-memory`](plugins/dipesh-agent-memory/skills/dipesh-agent-memory/SKILL.md) | A memory the agent keeps and improves by itself across sessions, in plain Markdown: durable facts at the top of `MEMORY.md`, one thick notes file per subject, scripts for procedures it repeats, and `problems/` for unfinished work. Found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Project memory (`.agent-memory/`, can be committed for the team) and user memory (`~/.agent-memory/`). It looks back after long tasks and fixes wrong notes in place. Ideas and the search adapted from [mote](https://github.com/slavingia/mote) (MIT). |
 
 ### Recommended third-party skills
 
@@ -27,6 +28,7 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 ```text
 /plugin marketplace add Dipeshpal/dipesh-skills
 /plugin install dipesh-task-planner-skill@dipesh-skills
+/plugin install dipesh-agent-memory@dipesh-skills
 /plugin install andrej-karpathy-skills@dipesh-skills   # recommended
 /plugin install ecc@dipesh-skills                       # recommended (ECC harness)
 /plugin install brag@dipesh-skills                      # recommended (/brag + /brag-slim)
@@ -86,6 +88,7 @@ PowerShell takes the same choices as parameters: `-Action install|update|uninsta
 |---|---|---|---|
 | `dipesh-task-planner-skill` | ✅ (uses subagents) | ✅ (sequential fallback) | ✅ upload the zip from `--package` |
 | `dipesh-browser-control` | ✅ | ✅ needs a shell on the machine | ❌ the sandbox has no local browser, profiles or display |
+| `dipesh-agent-memory` | ✅ | ✅ needs a shell (Python 3) | ⚠️ runs, but the sandbox forgets the files between chats |
 | `karpathy-guidelines` | ✅ | ✅ | ✅ |
 | `unslop` | ✅ | ✅ | likely ✅: it bundles Python scripts, which the sandbox can run (untested) |
 | `brag` / `brag-slim` | ✅ | ✅ needs a shell (Node, FFmpeg) | ❌ needs local video tooling |
@@ -106,6 +109,18 @@ Restart the session after installing.
 ```
 
 or just describe the work in plain words — no ticket ID or formal spec needed. It triggers on new features, change requests, refactors, pasted tickets or user stories, "plan this task" / "break this down". Say "just plan it" to stop after the plan. Small tasks get a compressed version of the workflow; trivial ones skip it.
+
+### Agent memory
+
+Nothing to set up at install. Say "set up memory" in a project and the agent asks whether to keep it in the project (`.agent-memory/`, committed or git-ignored, your choice) or for you across projects (`~/.agent-memory/`), then offers to add a short pointer to `CLAUDE.md` / `AGENTS.md`. From then on it recalls before tasks and writes what it learns as it goes. You can also run it yourself:
+
+```bash
+~/.claude/skills/dipesh-agent-memory/scripts/mem where              # what memory exists here
+~/.claude/skills/dipesh-agent-memory/scripts/mem recall deploy staging
+~/.claude/skills/dipesh-agent-memory/scripts/mem problems           # unfinished work
+```
+
+The planner uses the memory when a project has one: it recalls in its "recall the repo" phase and looks back before the hand-over.
 
 ### Browser control setup
 

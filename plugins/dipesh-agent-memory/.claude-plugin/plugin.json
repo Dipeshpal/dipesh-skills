@@ -1,0 +1,8 @@
+{
+  "name": "dipesh-agent-memory",
+  "version": "1.0.0",
+  "description": "A memory the agent keeps and improves itself across sessions: durable facts, one thick notes file per subject, scripts for repeated procedures, open problems, and recall by search instead of loading. Ideas adapted from mote.",
+  "author": { "name": "Dipesh Paul" },
+  "license": "MIT",
+  "keywords": ["memory", "self-improvement", "recall", "notes", "context"]
+}

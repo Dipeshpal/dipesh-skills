@@ -61,11 +61,16 @@ Never plan from how the code "probably" works. Read what applies:
 | Architecture and flows | `README.md`, `docs/`, `ARCHITECTURE.md`, diagrams |
 | How to build, test, lint, run | `package.json` scripts, `Makefile`, `justfile`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Taskfile`, CI config (`.github/workflows/`, `Jenkinsfile`, `.gitlab-ci.yml`) |
 | Conventions in practice | 2-3 neighbouring files of the kind you will write, and their tests |
-| History of the area | `git log --oneline -- <path>`, recent PRs, any memory/notes folder the project keeps |
+| History of the area | `git log --oneline -- <path>`, recent PRs, any memory/notes folder the project keeps (`.agent-memory/`: `mem recall <words of the task>` and `mem problems` from the dipesh-agent-memory skill, or `grep -rn` it) |
 | The code itself | modules you will change, their callers, and their tests |
 
 Note the project's **test, lint, typecheck and run commands** — Phase 6 and 7 need them.
 If none are documented, infer from CI config and say so.
+
+**Read only what you need.** Everything a tool returns is re-read on every later step, so
+search before you read: `grep`/`rg`, `head` or a line range instead of a whole file, one
+command instead of three, independent reads in the same step. When the project keeps a
+memory or notes, search it and read from the line a hit names; never load it whole.
 
 **Research in parallel when you can.** If your environment supports subagents, split the
 recall into independent questions ("how does auth work here", "where are jobs enqueued",
@@ -233,8 +238,16 @@ Negative cases:
 - <bad input / unauthorized / edge case> → expect <error / refusal>
 ```
 
-If the project keeps session notes or a decisions log, add an entry for decisions and
-gotchas worth keeping.
+**Look back before handing over** (after any medium or large task): what would you want to
+know next time? A gotcha, a command that wasn't documented, a decision and why. Put it where
+the project keeps such things — its instructions file if it's a rule, a decisions log or
+notes folder, or the subject's topic in `.agent-memory/` (skill: dipesh-agent-memory) — and
+fix in place anything there that turned out wrong. Most tasks leave nothing; then say nothing.
+
+**If part of the ask is not done** after a real attempt (a missing credential, a blocked
+dependency, a decision only the user can make), say so in "Known limits" and write it down
+so it isn't lost: `.agent-memory/problems/<name>.md` when the project keeps one, else an
+`Open:` list in the hand-over. Offer an issue in the project's tracker; don't open one unasked.
 
 ## Never
 
