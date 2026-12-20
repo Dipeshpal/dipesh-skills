@@ -1,8 +1,0 @@
-{
-  "name": "shipyard-task-planner",
-  "version": "3.0.0",
-  "description": "Plan-first workflow for any non-trivial coding task: understand, recall the repo, ask, plan once, execute in parallel waves, verify, hand over.",
-  "author": { "name": "Dipesh Paul" },
-  "license": "MIT",
-  "keywords": ["workflow", "feature", "planning", "subagents", "sdlc"]
-}

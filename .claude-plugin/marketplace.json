@@ -4,48 +4,26 @@
     "name": "Dipesh Paul"
   },
   "metadata": {
-    "description": "Three agent skills for software delivery: plan, browser control, memory.",
-    "version": "3.0.0"
+    "description": "Three agent skills for software delivery in one plugin: plan, browser control, memory.",
+    "version": "4.0.0"
   },
   "plugins": [
     {
-      "name": "shipyard-task-planner",
-      "source": "./plugins/shipyard-task-planner",
-      "description": "Understand \u2192 recall \u2192 ask \u2192 plan (one approval) \u2192 execute in parallel waves \u2192 verify \u2192 hand over. Works in any repo.",
-      "version": "3.0.0",
+      "name": "shipyard",
+      "source": "./plugins/shipyard",
+      "description": "One install, three skills for software delivery: plan the work (shipyard-task-planner), drive a real browser (shipyard-browser-control), and keep a memory the agent writes itself (shipyard-memories). Works in Claude Code, Codex and any agent that reads SKILL.md.",
+      "version": "4.0.0",
       "category": "development",
       "keywords": [
         "workflow",
-        "feature",
         "planning",
         "subagents",
-        "sdlc"
-      ]
-    },
-    {
-      "name": "shipyard-browser-control",
-      "source": "./plugins/shipyard-browser-control",
-      "description": "Control your own browser profile (Chrome/Edge/Brave/Vivaldi/Opera/Chromium/Firefox) or a standalone one via Playwright; optional OpenJev/Jev step model; learns site recipes and mistakes. Run scripts/bc setup after install.",
-      "version": "3.0.0",
-      "category": "productivity",
-      "keywords": [
+        "sdlc",
         "browser",
         "playwright",
         "automation",
-        "openjev"
-      ]
-    },
-    {
-      "name": "shipyard-memories",
-      "source": "./plugins/shipyard-memories",
-      "description": "A memory the agent writes and searches itself: durable facts, thick notes per subject, scripts for repeated procedures, open problems, a look back after long work. Ideas from mote.",
-      "version": "3.0.0",
-      "category": "productivity",
-      "keywords": [
         "memory",
-        "self-improvement",
-        "recall",
-        "notes"
+        "recall"
       ]
     },
     {

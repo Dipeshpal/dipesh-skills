@@ -1,0 +1,8 @@
+{
+  "name": "shipyard",
+  "version": "4.0.0",
+  "description": "Three agent skills for software delivery in one install: plan the work (task planner), drive a real browser, and keep a memory the agent writes itself.",
+  "author": { "name": "Dipesh Paul" },
+  "license": "MIT",
+  "keywords": ["workflow", "planning", "browser", "playwright", "automation", "memory", "sdlc", "subagents"]
+}
