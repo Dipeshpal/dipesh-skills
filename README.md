@@ -17,7 +17,8 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 | Skill | Source |
 |---|---|
 | `karpathy-guidelines` | [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) |
-| `unslop` | [theclaymethod/unslop](https://github.com/theclaymethod/unslop) |
+| `unslop` | [theclaymethod/unslop](https://github.com/theclaymethod/unslop) — cleans up AI-sounding writing. |
+| `unslop-ui` | [heydamir/unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — turns vibecoded, AI-looking UI (dashboards, apps, landing pages) into a designed interface. Upstream it is also called `unslop`, so the scripts install it as `unslop-ui` and change only the `name:` line of its `SKILL.md` to match; everything else, the author credit included, is kept as published. Live-site snapshots and story videos need Playwright (and FFmpeg for video) in the project where you run it. |
 | `brag`, `brag-slim` | [latent-spaces/brag](https://github.com/latent-spaces/brag) — turn the project you just built into a short launch video. `brag` (≈16 MB, bundled music) renders with [Hyperframes](https://github.com/heygen-com/hyperframes) and needs Node.js 22+, FFmpeg on `PATH` and `npx hyperframes`; `brag-slim` is one file and uses whatever tools the machine already has. |
 | `ecc` (Claude Code plugin: agents, skills, hooks, rules) | [affaan-m/ECC](https://github.com/affaan-m/ECC) — the scripts install it with `claude plugin install ecc@ecc` when Claude Code is a target (asked first in interactive mode; skipped with `--no-recommended` or `--dir`). Other agents: use ECC's own installer. |
 
@@ -32,9 +33,10 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 /plugin install andrej-karpathy-skills@dipesh-skills   # recommended
 /plugin install ecc@dipesh-skills                       # recommended (ECC harness)
 /plugin install brag@dipesh-skills                      # recommended (/brag + /brag-slim)
+/plugin install unslop-ui@dipesh-skills                 # recommended (UI unslop)
 ```
 
-`unslop` ships no Claude plugin manifest, so get it with the script below.
+`unslop` (writing) ships no Claude plugin manifest, so get it with the script below. The `unslop-ui` plugin is heydamir's own plugin, whose skill is named `unslop`: if the writing `unslop` is also installed as a skill, run the UI one by its plugin-prefixed command (the `/` autocomplete lists it), because heydamir notes that a skill in `~/.claude/skills/unslop` takes the plain `/unslop`. The script install avoids this by naming it `unslop-ui`.
 
 ### skills.sh (`npx skills`)
 
@@ -91,6 +93,7 @@ PowerShell takes the same choices as parameters: `-Action install|update|uninsta
 | `dipesh-agent-memory` | ✅ | ✅ needs a shell (Python 3) | ⚠️ runs, but the sandbox forgets the files between chats |
 | `karpathy-guidelines` | ✅ | ✅ | ✅ |
 | `unslop` | ✅ | ✅ | likely ✅: it bundles Python scripts, which the sandbox can run (untested) |
+| `unslop-ui` | ✅ | ✅ | ⚠️ the guidance works; live-site snapshots and story videos need Node, Playwright and FFmpeg (untested) |
 | `brag` / `brag-slim` | ✅ | ✅ needs a shell (Node, FFmpeg) | ❌ needs local video tooling |
 | `ecc` (plugin) | ✅ | ECC's own installer | ❌ |
 
