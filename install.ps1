@@ -77,6 +77,21 @@ try {
         $rows = @(LockRead $d | Where-Object { $_[0] -ne $name } | ForEach-Object { $_ -join "`t" })
         if ($rows.Count) { Set-Content -Path (Join-Path $d $Lock) -Value $rows } else { Remove-Item (Join-Path $d $Lock) }
     }
+    # A third-party skill can install under a name other than its upstream one (unslop-ui is
+    # heydamir's "unslop"): set the SKILL.md frontmatter name to the folder name so agents see
+    # one skill per name. No-op when the names already match. UTF-8 without BOM, line endings kept.
+    function SetSkillName($dest, $name) {
+        $f = Join-Path $dest "SKILL.md"
+        if (-not (Test-Path $f)) { return }
+        $f = (Resolve-Path $f).Path
+        $text = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)
+        $m = [regex]::Match($text, '\A(?:\uFEFF)?---\r?\n(?:(?!---\r?\n).*\r?\n)*?name:[^\r\n]*')
+        if (-not $m.Success) { return }
+        $line = [regex]::Match($m.Value, 'name:[^\r\n]*$')
+        if ($line.Value -eq "name: $name") { return }
+        $text = $text.Substring(0, $m.Index + $line.Index) + "name: $name" + $text.Substring($m.Index + $m.Length)
+        [IO.File]::WriteAllText($f, $text, (New-Object Text.UTF8Encoding $false))
+    }
     function InstallOne($name, $d) {
         New-Item -ItemType Directory -Force -Path $d | Out-Null
         $dest = Join-Path $d $name
@@ -94,6 +109,7 @@ try {
             if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
             Copy-Item -Recurse (Join-Path $co $r.path) $dest
             if (Test-Path (Join-Path $dest ".git")) { Remove-Item -Recurse -Force (Join-Path $dest ".git") }
+            SetSkillName $dest $name
             $c = git -C $co rev-parse --short HEAD
             LockSet $d $name $r.repo $c; return $c
         }

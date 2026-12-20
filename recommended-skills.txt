@@ -1,6 +1,9 @@
 # Third-party skills installed alongside this pack by install.sh.
 # Format: <skill-name> <github owner/repo> <path to skill folder inside repo ("." = repo root)>
+# <skill-name> is the folder it installs as; the installers also set the SKILL.md frontmatter
+# name to it, so two upstream skills with the same name (unslop) can sit side by side.
 karpathy-guidelines multica-ai/andrej-karpathy-skills skills/karpathy-guidelines
 unslop              theclaymethod/unslop              .
+unslop-ui           heydamir/unslop                   skills/unslop
 brag                latent-spaces/brag                skills/brag
 brag-slim           latent-spaces/brag                skills/brag-slim

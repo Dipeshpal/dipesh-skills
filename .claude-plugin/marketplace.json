@@ -74,6 +74,15 @@
       },
       "description": "(Recommended, third-party) Turn the project you just built into a short, shareable launch video. Ships /brag and /brag-slim.",
       "category": "productivity"
+    },
+    {
+      "name": "unslop-ui",
+      "source": {
+        "source": "github",
+        "repo": "heydamir/unslop"
+      },
+      "description": "(Recommended, third-party) heydamir's unslop by Damir Sokolovsky (CC BY 4.0): turns vibecoded, AI-looking UI into a designed interface. Its skill is named unslop, so use the plugin-prefixed command if the writing unslop is also installed.",
+      "category": "design"
     }
   ]
 }

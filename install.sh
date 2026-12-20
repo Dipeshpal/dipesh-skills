@@ -250,6 +250,19 @@ git_exclude() {  # dir name add|remove
   fi
 }
 
+# A third-party skill can install under a name other than its upstream one (unslop-ui is
+# heydamir's "unslop"): set the SKILL.md frontmatter name to the folder name so agents see
+# one skill per name. No-op when the names already match.
+set_skill_name() {  # skill-dir name
+  local f="$1/SKILL.md"
+  [[ -f $f ]] || return 0
+  awk -v n="$2" '
+    NR == 1 && /^---\r?$/ { fm = 1; print; next }
+    fm && /^---\r?$/ { fm = 0 }
+    fm && !done && /^name:/ { cr = /\r$/ ? "\r" : ""; print "name: " n cr; done = 1; next }
+    { print }' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+}
+
 # Copy one skill into a dir and record it in the lock. Prints the installed commit.
 install_one() {  # name dir
   local name=$1 dir=$2 i co c
@@ -265,6 +278,7 @@ install_one() {  # name dir
     rm -rf "${dir:?}/${name:?}"
     cp -R "$co/${rec_paths[$i]}" "$dir/$name"
     rm -rf "${dir:?}/${name:?}/.git"
+    set_skill_name "$dir/$name" "$name"
     c="$(git -C "$co" rev-parse --short HEAD)"
     lock_set "$dir" "$name" "${rec_repos[$i]}" "$c"
     echo "$c"
