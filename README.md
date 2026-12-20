@@ -4,6 +4,8 @@
 
 Three agent skills for software delivery: plan the work, drive a real browser, and keep a memory the agent writes itself. They run in Claude Code, Codex and any agent that reads `SKILL.md`, and are not tied to any project, language or framework.
 
+Why I built it and how the three skills fit together: [Shipyard: three agent skills that make coding agents ship](https://dipeshpal.in/blogs/shipyard-agent-skills-for-coding-agents).
+
 | Skill | What it does |
 |---|---|
 | [`shipyard-task-planner`](plugins/shipyard/skills/shipyard-task-planner/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
