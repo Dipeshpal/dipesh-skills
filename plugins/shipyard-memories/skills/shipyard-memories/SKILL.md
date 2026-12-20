@@ -1,9 +1,9 @@
 ---
-name: agent-memory
-description: "A memory the agent keeps and improves by itself across sessions, in plain Markdown files: durable facts at the top of MEMORY.md, one thick notes file per subject, scripts for procedures it repeats, and open problems for unfinished work — found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Use at the start of any non-trivial task in a project that has `.agent-memory/` or when the user has a `~/.agent-memory/`; after a long task (about 8+ tool calls) to look back and keep what is worth keeping; when work stops half done; and whenever the user says \"remember this\", \"note that\", \"don't make that mistake again\", \"what do you know about X\", \"set up memory\", \"learn from this\" or corrects you. Skip for one-off questions."
+name: shipyard-memories
+description: "A memory the agent keeps and improves by itself across sessions, in plain Markdown files: durable facts at the top of MEMORY.md, one thick notes file per subject, scripts for procedures it repeats, and open problems for unfinished work — found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Use at the start of any non-trivial task in a project that has `.shipyard-memories/` or when the user has a `~/.shipyard-memories/`; after a long task (about 8+ tool calls) to look back and keep what is worth keeping; when work stops half done; and whenever the user says \"remember this\", \"note that\", \"don't make that mistake again\", \"what do you know about X\", \"set up memory\", \"learn from this\" or corrects you. Skip for one-off questions."
 ---
 
-# Agent Memory
+# Shipyard Memories
 
 The agent gets better by editing a few plain files, not by loading more into every prompt.
 It writes what it learns where the next session will find it, searches instead of listing,
@@ -20,18 +20,21 @@ and say so.
 ## The memory
 
 ```
-.agent-memory/                    project memory, at the git root (or ~/.agent-memory/ for the user)
+.shipyard-memories/               project memory, at the git root (or ~/.shipyard-memories/ for the user)
   MEMORY.md                       durable facts; the top ~4,000 chars are read every session
   topics/<subject>/TOPIC.md       all that is known of one subject, as long as the subject needs
   topics/<subject>/<script>       a procedure done the same way twice, as a file that runs
   problems/<name>.md              work that is not finished
 ```
 
-- **Project memory** (`<repo>/.agent-memory/`) holds facts about this codebase: how it
+- **Project memory** (`<repo>/.shipyard-memories/`) holds facts about this codebase: how it
   builds, tests and deploys, its traps, decisions and why. **User memory**
-  (`~/.agent-memory/`) holds what holds in every project: how the user works and wants
+  (`~/.shipyard-memories/`) holds what holds in every project: how the user works and wants
   things done. Where the two disagree, the project wins. Something about one person never
   goes into a shared project memory.
+- **Older folders still work.** The skill used to write `.agent-memory/` and `~/.agent-memory/`;
+  `mem` keeps using that folder where it already exists, so nothing has to be moved. New
+  memories are created as `.shipyard-memories/`.
 - The scripts live beside this file: `scripts/mem` (Unix) or `python scripts/mem.py`
   (Windows). Below, `mem` means whichever path applies.
 

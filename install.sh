@@ -9,7 +9,7 @@
 #   ./install.sh --agent claude,codex -> target agent(s): claude (default) | codex | agents (.agents/skills) | all
 #                                       combine with --project / --local, e.g. --agent all --project
 #   ./install.sh --dir <path>        -> install into any skills dir
-#   ./install.sh <skill> [<skill>..] -> only the named skill(s)
+#   ./install.sh <skill> [<skill>..] -> only the named skill(s), e.g. shipyard-task-planner
 #   ./install.sh --select            -> checkbox menu to choose skills
 #   ./install.sh --no-recommended    -> only this pack's own skills
 #   ./install.sh --only-recommended  -> only the third-party skills
@@ -288,19 +288,22 @@ install_one() {  # name dir
   fi
 }
 
-# Installs made before the rename recorded the old lock file and the old skill names. Move them
-# over, so update/uninstall keep working instead of reporting unknown skills.
+# Installs made before the renames recorded the old lock file and the old skill names: the
+# dipesh-* generation, then the unprefixed task-planner / browser-control / agent-memory one.
+# Move both over, so update/uninstall/list keep working instead of reporting unknown skills.
 migrate_legacy() {  # dir
-  local d=$1 old new
+  local d=$1 old new pair
   [[ -d $d ]] || return 0
   if [[ ! -f "$d/$LOCK" && -f "$d/$LEGACY_LOCK" ]]; then mv "$d/$LEGACY_LOCK" "$d/$LOCK"; fi
   [[ -f "$d/$LOCK" ]] || return 0
-  for old in dipesh-task-planner-skill dipesh-browser-control dipesh-agent-memory; do
-    case $old in
-      dipesh-task-planner-skill) new=task-planner ;;
-      dipesh-browser-control) new=browser-control ;;
-      *) new=agent-memory ;;
-    esac
+  for pair in \
+    dipesh-task-planner-skill:shipyard-task-planner \
+    dipesh-browser-control:shipyard-browser-control \
+    dipesh-agent-memory:shipyard-memories \
+    task-planner:shipyard-task-planner \
+    browser-control:shipyard-browser-control \
+    agent-memory:shipyard-memories; do
+    old=${pair%%:*}; new=${pair#*:}
     [[ -d "$d/$old" && ! -e "$d/$new" ]] && mv "$d/$old" "$d/$new"
     if awk -F'\t' -v o="$old" '$1 == o { found = 1 } END { exit !found }' "$d/$LOCK"; then
       awk -F'\t' -v o="$old" -v n="$new" 'BEGIN { OFS = "\t" } $1 == o { $1 = n } { print }' "$d/$LOCK" > "$d/$LOCK.tmp" && mv "$d/$LOCK.tmp" "$d/$LOCK"
@@ -523,7 +526,7 @@ do_package() {
     else python3 -c 'import shutil,sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2], sys.argv[3])' "$out/$n" "$stage" "$n"; fi
     echo "packaged $n -> $out/$n.zip"
   done
-  echo "Upload in Claude.ai: Settings > Capabilities > Skills. Skills that run local programs (browser-control) don't work in Claude.ai's sandbox."
+  echo "Upload in Claude.ai: Settings > Capabilities > Skills. Skills that run local programs (shipyard-browser-control) don't work in Claude.ai's sandbox."
 }
 
 case $action in

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""browser-control: drive the user's own browser (or a standalone one) with Playwright.
+"""shipyard-browser-control: drive the user's own browser (or a standalone one) with Playwright.
 
 Entry point is stdlib-only so `setup` can run before any dependency exists; every command that
 needs Playwright re-executes itself inside the private venv at ~/.shipyard-browser-control/venv.
@@ -35,8 +35,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HOME = Path(os.environ.get("SHIPYARD_BC_HOME", Path.home() / ".shipyard-browser-control"))
-# Set up before the skill was renamed to browser-control: keep using that state (venv, models,
-# memory, browser choices) rather than silently starting over.
+# Set up before the pack was renamed: keep using that state (venv, models, memory, browser
+# choices) rather than silently starting over.
 LEGACY_HOME = Path.home() / ".dipesh-browser-control"
 if "SHIPYARD_BC_HOME" not in os.environ and not HOME.exists() and LEGACY_HOME.exists():
     HOME = LEGACY_HOME
@@ -117,7 +117,7 @@ def reexec_in_venv():
         return
     py = venv_python()
     if not py.exists():
-        die("browser control is not set up yet. Run: bc setup")
+        die("shipyard-browser-control is not set up yet. Run: bc setup")
     os.execv(str(py), [str(py), str(Path(__file__).resolve()), *sys.argv[1:]])
 
 
@@ -363,7 +363,7 @@ def remember_project_browser(cfg, br):
     save_json(CONFIG, cfg)
 
 
-RULES_SEED = """# Browser-control rules (learned)
+RULES_SEED = """# Shipyard browser-control rules (learned)
 
 General lessons that apply to every site. One line each, newest last. Keep it short: merge or
 delete rules that turn out wrong.
@@ -372,15 +372,17 @@ delete rules that turn out wrong.
 - Never submit payments, send messages, delete data or change account settings without the user's explicit go-ahead in this turn.
 """
 
-POINTER_BEGIN = "<!-- browser-control:begin -->"
-POINTER_END = "<!-- browser-control:end -->"
-LEGACY_POINTER_BEGIN = "<!-- dipesh-browser-control:begin -->"   # pointer blocks written before the rename
-LEGACY_POINTER_END = "<!-- dipesh-browser-control:end -->"
+POINTER_BEGIN = "<!-- shipyard-browser-control:begin -->"
+POINTER_END = "<!-- shipyard-browser-control:end -->"
+LEGACY_POINTERS = (   # pointer blocks written before the two renames
+    ("<!-- browser-control:begin -->", "<!-- browser-control:end -->"),
+    ("<!-- dipesh-browser-control:begin -->", "<!-- dipesh-browser-control:end -->"),
+)
 
 
 def pointer_block(mem):
-    return (f"{POINTER_BEGIN}\n## Browser control memory\n"
-            f"Before any browser task run `bc recall <site>` (skill: browser-control). Lessons live in "
+    return (f"{POINTER_BEGIN}\n## Shipyard browser-control memory\n"
+            f"Before any browser task run `bc recall <site>` (skill: shipyard-browser-control). Lessons live in "
             f"`{mem}`: `rules.md` (all sites) and `sites/<domain>.md` (per site). After a mistake you had to "
             f"correct, or a multi-step flow that worked, record it with `bc learn` so it is not repeated.\n"
             f"{POINTER_END}\n")
@@ -391,7 +393,7 @@ def link_instruction_file(path, mem):
     text = path.read_text() if path.exists() else ""
     block = pointer_block(mem)
     replaced = False
-    for begin, end in ((POINTER_BEGIN, POINTER_END), (LEGACY_POINTER_BEGIN, LEGACY_POINTER_END)):
+    for begin, end in ((POINTER_BEGIN, POINTER_END), *LEGACY_POINTERS):
         if begin in text and end in text:
             start, stop = text.index(begin), text.index(end) + len(end)
             text = text[:start] + block.rstrip("\n") + text[stop:]
@@ -556,7 +558,7 @@ def cmd_refresh():
     """After a skill update: upgrade dependencies with the choices saved at setup. No questions."""
     cfg = load_json(CONFIG, None)
     if not cfg:
-        print("browser-control is not set up yet; nothing to refresh (run: bc setup)")
+        print("shipyard-browser-control is not set up yet; nothing to refresh (run: bc setup)")
         return
     backend = cfg.get("backend", "agent")
     need_openjev = is_local(backend)
@@ -584,7 +586,7 @@ def cmd_setup(a):
     assume = True if a.yes else None
     HOME.mkdir(parents=True, exist_ok=True)
     cfg = load_json(CONFIG, {})
-    print("browser-control setup\n")
+    print("shipyard-browser-control setup\n")
 
     # 1. scope of the learning memory
     scope = a.scope

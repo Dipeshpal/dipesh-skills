@@ -4,7 +4,7 @@ Install, update or remove the skills in this pack plus the recommended third-par
 
   .\install.ps1                                   # numbered menus (install / update / uninstall / list)
   .\install.ps1 -Action install -Agent claude,codex -Scope project   # or -Agent all
-  .\install.ps1 -Action install -Dir C:\path\to\skills -Skills task-planner
+  .\install.ps1 -Action install -Dir C:\path\to\skills -Skills shipyard-task-planner
   .\install.ps1 -Action update                    # every skill installed by this script, every scope
   .\install.ps1 -Action uninstall -Skills unslop
   .\install.ps1 -Action list
@@ -116,15 +116,19 @@ try {
         }
         Write-Warning "unknown skill $name"; return $null
     }
-    # Installs made before the rename recorded the old lock file and the old skill names. Move them
-    # over, so update/uninstall keep working instead of reporting unknown skills.
+    # Installs made before the renames recorded the old lock file and the old skill names: the
+    # dipesh-* generation, then the unprefixed task-planner / browser-control / agent-memory one.
+    # Move both over, so update/uninstall/list keep working instead of reporting unknown skills.
     function MigrateLegacy($d) {
         if (-not $d -or -not (Test-Path $d)) { return }
         $lockFile = Join-Path $d $Lock
         $legacyFile = Join-Path $d $LegacyLock
         if (-not (Test-Path $lockFile) -and (Test-Path $legacyFile)) { Move-Item $legacyFile $lockFile }
         if (-not (Test-Path $lockFile)) { return }
-        $map = @{ "dipesh-task-planner-skill" = "task-planner"; "dipesh-browser-control" = "browser-control"; "dipesh-agent-memory" = "agent-memory" }
+        $map = @{
+            "dipesh-task-planner-skill" = "shipyard-task-planner"; "dipesh-browser-control" = "shipyard-browser-control"; "dipesh-agent-memory" = "shipyard-memories"
+            "task-planner" = "shipyard-task-planner"; "browser-control" = "shipyard-browser-control"; "agent-memory" = "shipyard-memories"
+        }
         foreach ($old in $map.Keys) {
             $oldDir = Join-Path $d $old; $newDir = Join-Path $d $map[$old]
             if ((Test-Path $oldDir) -and -not (Test-Path $newDir)) { Move-Item $oldDir $newDir }

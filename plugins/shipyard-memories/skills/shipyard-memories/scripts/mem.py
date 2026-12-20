@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""agent-memory: a memory of plain Markdown files that the agent writes and searches itself.
+"""shipyard-memories: a memory of plain Markdown files that the agent writes and searches itself.
 
 Standard library only. Works on Linux, macOS and Windows (`python mem.py <command>` there).
 
@@ -19,8 +19,13 @@ import re
 import sys
 from pathlib import Path
 
-PROJECT_DIR = ".agent-memory"
-USER_HOME = Path(os.environ.get("AGENT_MEMORY_HOME", Path.home() / ".agent-memory"))
+PROJECT_DIR = ".shipyard-memories"
+# Folders written before the skill was renamed to shipyard-memories: keep using them where they
+# exist, so an existing memory is neither orphaned nor moved out from under a committed repo.
+LEGACY_PROJECT_DIRS = (".agent-memory",)
+_ENV_HOME = os.environ.get("SHIPYARD_MEMORIES_HOME") or os.environ.get("AGENT_MEMORY_HOME")  # the second: its old name
+USER_HOME = Path(_ENV_HOME) if _ENV_HOME else Path.home() / ".shipyard-memories"
+LEGACY_USER_HOMES = () if _ENV_HOME else (Path.home() / ".agent-memory",)
 TOP_BUDGET = 4000          # characters of MEMORY.md read at the start of every session
 TOPIC_MAX = 500_000        # characters a topic file may reach before a part moves to a file of its own
 BEFORE, AFTER, HEAD = 2, 6, 400  # lines shown before and after a hit; most characters of a file's head
@@ -29,10 +34,12 @@ SKIP_DIRS = {".git", "sessions", "node_modules", "__pycache__"}
 # Kept short so that its own words don't turn up in every search.
 MEMORY_SEED = "# Memory\n\n<!-- One durable fact per line, most important first: the top {budget} chars are read each session. -->\n\n"
 
-POINTER_BEGIN = "<!-- agent-memory:begin -->"
-POINTER_END = "<!-- agent-memory:end -->"
-LEGACY_POINTER_BEGIN = "<!-- dipesh-agent-memory:begin -->"   # pointer blocks written before the rename
-LEGACY_POINTER_END = "<!-- dipesh-agent-memory:end -->"
+POINTER_BEGIN = "<!-- shipyard-memories:begin -->"
+POINTER_END = "<!-- shipyard-memories:end -->"
+LEGACY_POINTERS = (   # pointer blocks written before the two renames
+    ("<!-- agent-memory:begin -->", "<!-- agent-memory:end -->"),
+    ("<!-- dipesh-agent-memory:begin -->", "<!-- dipesh-agent-memory:end -->"),
+)
 
 
 def die(msg):
@@ -52,10 +59,21 @@ def project_memory(start=None):
     """Nearest project memory walking up from cwd, else where one would go (the git root)."""
     p = Path(start or os.getcwd()).resolve()
     for d in (p, *p.parents):
-        if (d / PROJECT_DIR / "MEMORY.md").is_file():
-            return d / PROJECT_DIR, True
+        for name in (PROJECT_DIR, *LEGACY_PROJECT_DIRS):
+            if (d / name / "MEMORY.md").is_file():
+                return d / name, True
     root = git_root(start) or p
     return root / PROJECT_DIR, False
+
+
+def user_home():
+    """The user memory: the new folder, or one written before the rename."""
+    if (USER_HOME / "MEMORY.md").is_file():
+        return USER_HOME
+    for h in LEGACY_USER_HOMES:
+        if (h / "MEMORY.md").is_file():
+            return h
+    return USER_HOME
 
 
 def memories():
@@ -64,8 +82,9 @@ def memories():
     proj, exists = project_memory()
     if exists:
         found.append(("project", proj))
-    if (USER_HOME / "MEMORY.md").is_file():
-        found.append(("user", USER_HOME))
+    home = user_home()
+    if (home / "MEMORY.md").is_file():
+        found.append(("user", home))
     return found
 
 
@@ -129,7 +148,8 @@ def first_line(path):
 
 def cmd_where(_):
     proj, exists = project_memory()
-    for scope, root, ok in (("project", proj, exists), ("user", USER_HOME, (USER_HOME / "MEMORY.md").is_file())):
+    home = user_home()
+    for scope, root, ok in (("project", proj, exists), ("user", home, (home / "MEMORY.md").is_file())):
         if not ok:
             print(f"{scope}: none (would be {root}; create with `mem init --scope {scope}`)")
             continue
@@ -140,7 +160,7 @@ def cmd_where(_):
 
 
 def cmd_init(a):
-    root = project_memory()[0] if a.scope == "project" else USER_HOME
+    root = project_memory()[0] if a.scope == "project" else user_home()
     (root / "topics").mkdir(parents=True, exist_ok=True)
     (root / "problems").mkdir(parents=True, exist_ok=True)
     mem = root / "MEMORY.md"
@@ -192,22 +212,23 @@ def cmd_check(_):
 
 def cmd_pointer(a):
     proj, exists = project_memory()
+    home = user_home()
     if exists:
-        whose, shown = "This project keeps", PROJECT_DIR
-    elif (USER_HOME / "MEMORY.md").is_file():
-        home = Path.home()
+        whose, shown = "This project keeps", proj.name
+    elif (home / "MEMORY.md").is_file():
+        user_root = Path.home()
         whose = "The user keeps"
-        shown = "~/" + USER_HOME.relative_to(home).as_posix() if USER_HOME.is_relative_to(home) else str(USER_HOME)
+        shown = "~/" + home.relative_to(user_root).as_posix() if home.is_relative_to(user_root) else str(home)
     else:
         die("no memory yet: `mem init` first")
     path = Path(a.file)
-    block = (f"{POINTER_BEGIN}\n## Agent memory\n"
-             f"{whose} a memory in `{shown}/` (skill: agent-memory). At the start of a task, read "
+    block = (f"{POINTER_BEGIN}\n## Shipyard memories\n"
+             f"{whose} a memory in `{shown}/` (skill: shipyard-memories). At the start of a task, read "
              f"the top of `MEMORY.md` and run `mem recall <words of the task>`. Lessons go into "
              f"`topics/<subject>/TOPIC.md`, unfinished work into `problems/`.\n{POINTER_END}\n")
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     replaced = False
-    for begin, end in ((POINTER_BEGIN, POINTER_END), (LEGACY_POINTER_BEGIN, LEGACY_POINTER_END)):
+    for begin, end in ((POINTER_BEGIN, POINTER_END), *LEGACY_POINTERS):
         if begin in text and end in text:
             s, e = text.index(begin), text.index(end) + len(end)
             text = text[:s] + block.rstrip("\n") + text[e:]

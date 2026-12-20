@@ -6,9 +6,9 @@ Three agent skills for software delivery: plan the work, drive a real browser, a
 
 | Skill | What it does |
 |---|---|
-| [`task-planner`](plugins/task-planner/skills/task-planner/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
-| [`browser-control`](plugins/browser-control/skills/browser-control/SKILL.md) | Lets the agent drive a real browser through one CLI (`bc`): finds every installed browser and profile (Chrome, Edge, Brave, Vivaldi, Opera, Chromium, Firefox), uses a **copy** of the profile you pick or a standalone browser, runs on Playwright and sees into shadow DOM and iframes. It fills whole forms in one verified call, and can use a decision model (local **OpenJev-1.7B/4B**, local **Kev-0.6B browser-use**, or the hosted **Jev API**) to `ask` yes/choose/rate questions about the page or `act` (pick, execute, verify), with confidence thresholds and no silent guessing (ideas from [PlayJev](https://github.com/filedcom/playjev)). It learns site recipes and past mistakes into project-level or user-level memory linked from `CLAUDE.md` / `AGENTS.md`. |
-| [`agent-memory`](plugins/agent-memory/skills/agent-memory/SKILL.md) | A memory the agent keeps and improves by itself across sessions, in plain Markdown: durable facts at the top of `MEMORY.md`, one thick notes file per subject, scripts for procedures it repeats, and `problems/` for unfinished work. Found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Project memory (`.agent-memory/`, can be committed for the team) and user memory (`~/.agent-memory/`). It looks back after long tasks and fixes wrong notes in place. Ideas and the search adapted from [mote](https://github.com/slavingia/mote) (MIT). |
+| [`shipyard-task-planner`](plugins/shipyard-task-planner/skills/shipyard-task-planner/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
+| [`shipyard-browser-control`](plugins/shipyard-browser-control/skills/shipyard-browser-control/SKILL.md) | Lets the agent drive a real browser through one CLI (`bc`): finds every installed browser and profile (Chrome, Edge, Brave, Vivaldi, Opera, Chromium, Firefox), uses a **copy** of the profile you pick or a standalone browser, runs on Playwright and sees into shadow DOM and iframes. It fills whole forms in one verified call, and can use a decision model (local **OpenJev-1.7B/4B**, local **Kev-0.6B browser-use**, or the hosted **Jev API**) to `ask` yes/choose/rate questions about the page or `act` (pick, execute, verify), with confidence thresholds and no silent guessing (ideas from [PlayJev](https://github.com/filedcom/playjev)). It learns site recipes and past mistakes into project-level or user-level memory linked from `CLAUDE.md` / `AGENTS.md`. |
+| [`shipyard-memories`](plugins/shipyard-memories/skills/shipyard-memories/SKILL.md) | A memory the agent keeps and improves by itself across sessions, in plain Markdown: durable facts at the top of `MEMORY.md`, one thick notes file per subject, scripts for procedures it repeats, and `problems/` for unfinished work. Found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Project memory (`.shipyard-memories/`, can be committed for the team) and user memory (`~/.shipyard-memories/`). It looks back after long tasks and fixes wrong notes in place. Ideas and the search adapted from [mote](https://github.com/slavingia/mote) (MIT). |
 
 ### Recommended third-party skills
 
@@ -28,8 +28,9 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 
 ```text
 /plugin marketplace add Dipeshpal/shipyard
-/plugin install task-planner@shipyard
-/plugin install agent-memory@shipyard
+/plugin install shipyard-task-planner@shipyard
+/plugin install shipyard-browser-control@shipyard
+/plugin install shipyard-memories@shipyard
 /plugin install andrej-karpathy-skills@shipyard   # recommended
 /plugin install ecc@shipyard                      # recommended (ECC harness)
 /plugin install brag@shipyard                     # recommended (/brag + /brag-slim)
@@ -42,7 +43,7 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 
 ```bash
 npx skills add Dipeshpal/shipyard                                   # pick skills and agents interactively
-npx skills add Dipeshpal/shipyard --skill task-planner              # one skill
+npx skills add Dipeshpal/shipyard --skill shipyard-task-planner     # one skill
 ```
 
 Installs this pack's own skills only; use the script below for the recommended third-party ones and the ECC plugin.
@@ -63,7 +64,7 @@ Arrow-key menus walk you through it:
 3. **Where**: user scope (`~/.<agent>/skills`), project scope (`./.<agent>/skills`, commit it for the team) or local scope (same, kept out of git).
 4. **Which skills**: a checkbox list of this pack plus the recommended skills (Space toggles, `a` all/none).
 
-Every install is recorded in `.shipyard.lock` inside the skills dir (skill, source repo, commit). **Update** refreshes exactly what you installed, in every scope, and prints `old -> new` per skill. Skills with their own dependencies (browser control) also get those upgraded, using the choices made at setup.
+Every install is recorded in `.shipyard.lock` inside the skills dir (skill, source repo, commit). **Update** refreshes exactly what you installed, in every scope, and prints `old -> new` per skill. Skills with their own dependencies (`shipyard-browser-control`) also get those upgraded, using the choices made at setup.
 
 Non-interactive flags (append after `bash -s --` when piping from curl):
 
@@ -72,7 +73,7 @@ Non-interactive flags (append after `bash -s --` when piping from curl):
 ./install.sh --agent claude,codex          # one or more of claude (default) | codex | agents, or all
 ./install.sh --project | --local           # project scope / local scope (any agent)
 ./install.sh --dir ~/somewhere/skills      # any skills directory
-./install.sh task-planner                  # only the named skill(s)
+./install.sh shipyard-task-planner         # only the named skill(s)
 ./install.sh --select                      # checkbox menu for skills only
 ./install.sh --no-recommended              # only this pack's own skills
 ./install.sh --only-recommended            # only the third-party ones
@@ -88,9 +89,9 @@ PowerShell takes the same choices as parameters: `-Action install|update|uninsta
 
 | | Claude Code | Codex / other local agents | Claude.ai, Claude desktop, Claude API |
 |---|---|---|---|
-| `task-planner` | ✅ (uses subagents) | ✅ (sequential fallback) | ✅ upload the zip from `--package` |
-| `browser-control` | ✅ | ✅ needs a shell on the machine | ❌ the sandbox has no local browser, profiles or display |
-| `agent-memory` | ✅ | ✅ needs a shell (Python 3) | ⚠️ runs, but the sandbox forgets the files between chats |
+| `shipyard-task-planner` | ✅ (uses subagents) | ✅ (sequential fallback) | ✅ upload the zip from `--package` |
+| `shipyard-browser-control` | ✅ | ✅ needs a shell on the machine | ❌ the sandbox has no local browser, profiles or display |
+| `shipyard-memories` | ✅ | ✅ needs a shell (Python 3) | ⚠️ runs, but the sandbox forgets the files between chats |
 | `karpathy-guidelines` | ✅ | ✅ | ✅ |
 | `unslop` | ✅ | ✅ | likely ✅: it bundles Python scripts, which the sandbox can run (untested) |
 | `unslop-ui` | ✅ | ✅ | ⚠️ the guidance works; live-site snapshots and story videos need Node, Playwright and FFmpeg (untested) |
@@ -101,40 +102,48 @@ Plugin installs update with `/plugin marketplace update shipyard`.
 
 ### Manual
 
-Copy `plugins/task-planner/skills/task-planner/` into `~/.claude/skills/` (or `<repo>/.claude/skills/`).
+Copy `plugins/shipyard-task-planner/skills/shipyard-task-planner/` into `~/.claude/skills/` (or `<repo>/.claude/skills/`).
 
 Restart the session after installing.
 
-### Renamed from `dipesh-skills`
+### Renamed twice, in December 2026
 
-The pack and its skills were renamed in December 2026: `dipesh-skills` is now `shipyard`, and `dipesh-task-planner-skill`, `dipesh-browser-control` and `dipesh-agent-memory` are now `task-planner`, `browser-control` and `agent-memory`. GitHub redirects the old repo URL, so old links keep working. The install scripts move an older install over (lock file, skill folders and recorded names) the next time they run, and `bc` and `mem` keep using state written under the old names. Claude Code plugin installs are the one thing that needs a fresh start: `/plugin uninstall dipesh-task-planner-skill@dipesh-skills` (and the other two), then add this marketplace and install the new names.
+The pack was `dipesh-skills` and is now `shipyard`, and the three skills took the `shipyard-` prefix:
+
+| Before | Now |
+|---|---|
+| `dipesh-task-planner-skill`, then `task-planner` | `shipyard-task-planner` |
+| `dipesh-browser-control`, then `browser-control` | `shipyard-browser-control` |
+| `dipesh-agent-memory`, then `agent-memory` | `shipyard-memories` |
+
+GitHub redirects the old repo URL, so old links keep working. The install scripts move an install of either earlier generation over the next time they run (lock file, skill folders and recorded names), so `--update`, `--uninstall` and `--list` keep working, and `bc` and `mem` keep using state, memory folders and pointer blocks written under the old names. Claude Code plugin installs are the one thing that needs a fresh start: `/plugin uninstall task-planner@shipyard` (and the other two, or `dipesh-task-planner-skill@dipesh-skills` for the oldest), then add this marketplace and install the new names.
 
 ## Use
 
 ```text
-/task-planner add CSV export to the reports page
+/shipyard-task-planner add CSV export to the reports page
 ```
 
 or just describe the work in plain words — no ticket ID or formal spec needed. It triggers on new features, change requests, refactors, pasted tickets or user stories, "plan this task" / "break this down". Say "just plan it" to stop after the plan. Small tasks get a compressed version of the workflow; trivial ones skip it.
 
 ### Agent memory
 
-Nothing to set up at install. Say "set up memory" in a project and the agent asks whether to keep it in the project (`.agent-memory/`, committed or git-ignored, your choice) or for you across projects (`~/.agent-memory/`), then offers to add a short pointer to `CLAUDE.md` / `AGENTS.md`. From then on it recalls before tasks and writes what it learns as it goes. You can also run it yourself:
+Nothing to set up at install. Say "set up memory" in a project and the agent asks whether to keep it in the project (`.shipyard-memories/`, committed or git-ignored, your choice) or for you across projects (`~/.shipyard-memories/`), then offers to add a short pointer to `CLAUDE.md` / `AGENTS.md`. From then on it recalls before tasks and writes what it learns as it goes. You can also run it yourself:
 
 ```bash
-~/.claude/skills/agent-memory/scripts/mem where              # what memory exists here
-~/.claude/skills/agent-memory/scripts/mem recall deploy staging
-~/.claude/skills/agent-memory/scripts/mem problems           # unfinished work
+~/.claude/skills/shipyard-memories/scripts/mem where              # what memory exists here
+~/.claude/skills/shipyard-memories/scripts/mem recall deploy staging
+~/.claude/skills/shipyard-memories/scripts/mem problems           # unfinished work
 ```
 
 The planner uses the memory when a project has one: it recalls in its "recall the repo" phase and looks back before the hand-over.
 
 ### Browser control setup
 
-Installing `browser-control` through `install.sh` offers to run its one-time setup right away. Later, or after a plugin install, run:
+Installing `shipyard-browser-control` through `install.sh` offers to run its one-time setup right away. Later, or after a plugin install, run:
 
 ```bash
-~/.claude/skills/browser-control/scripts/bc setup      # or <project>/.claude/skills/...
+~/.claude/skills/shipyard-browser-control/scripts/bc setup      # or <project>/.claude/skills/...
 ```
 
 The setup asks which browser profile to use (or a standalone browser), which step model to use (none, Jev API key, OpenJev-1.7B ≈3.5 GB, OpenJev-4B ≈8.4 GB, Kev-0.6B browser-use ≈1.5 GB) and where lessons go. The browser you pick there becomes the machine default.

@@ -1,9 +1,9 @@
 ---
-name: task-planner
+name: shipyard-task-planner
 description: "Plan-first workflow for any non-trivial coding task in any repo or language — new feature, change request, refactor, migration, integration or multi-file bug fix. Understands the requirement, reads the repo's own rules/docs/code, raises doubts, presents ONE plan (3-5 tasks in dependency waves) for a single approval, then executes (in parallel subagents where available), updates docs alongside code, verifies end-to-end and hands over a manual test checklist. Never commits or pushes until asked. Use whenever the user describes work that touches more than one file or needs decisions — \"build/implement/add X\", \"new requirement\", \"change request\", \"plan this task\", \"break this down\", \"how should we implement\", a plain-language task or feature description, a pasted ticket/spec/user story — even if they don't ask for a plan. Also use for plan-only requests (\"just plan it, don't code yet\"). Skip for typos, one-liners and pure questions."
 ---
 
-# Task Planner
+# Shipyard Task Planner
 
 A repeatable path from "here's a requirement" to "here's working, verified, documented
 code". Works in any language, framework, repo size and coding agent (Claude Code, Codex,
@@ -61,7 +61,7 @@ Never plan from how the code "probably" works. Read what applies:
 | Architecture and flows | `README.md`, `docs/`, `ARCHITECTURE.md`, diagrams |
 | How to build, test, lint, run | `package.json` scripts, `Makefile`, `justfile`, `pyproject.toml`, `Cargo.toml`, `go.mod`, `Taskfile`, CI config (`.github/workflows/`, `Jenkinsfile`, `.gitlab-ci.yml`) |
 | Conventions in practice | 2-3 neighbouring files of the kind you will write, and their tests |
-| History of the area | `git log --oneline -- <path>`, recent PRs, any memory/notes folder the project keeps (`.agent-memory/`: `mem recall <words of the task>` and `mem problems` from the agent-memory skill, or `grep -rn` it) |
+| History of the area | `git log --oneline -- <path>`, recent PRs, any memory/notes folder the project keeps (`.shipyard-memories/`: `mem recall <words of the task>` and `mem problems` from the shipyard-memories skill, or `grep -rn` it) |
 | The code itself | modules you will change, their callers, and their tests |
 
 Note the project's **test, lint, typecheck and run commands** — Phase 6 and 7 need them.
@@ -241,12 +241,12 @@ Negative cases:
 **Look back before handing over** (after any medium or large task): what would you want to
 know next time? A gotcha, a command that wasn't documented, a decision and why. Put it where
 the project keeps such things — its instructions file if it's a rule, a decisions log or
-notes folder, or the subject's topic in `.agent-memory/` (skill: agent-memory) — and
+notes folder, or the subject's topic in `.shipyard-memories/` (skill: shipyard-memories) — and
 fix in place anything there that turned out wrong. Most tasks leave nothing; then say nothing.
 
 **If part of the ask is not done** after a real attempt (a missing credential, a blocked
 dependency, a decision only the user can make), say so in "Known limits" and write it down
-so it isn't lost: `.agent-memory/problems/<name>.md` when the project keeps one, else an
+so it isn't lost: `.shipyard-memories/problems/<name>.md` when the project keeps one, else an
 `Open:` list in the hand-over. Offer an issue in the project's tracker; don't open one unasked.
 
 ## Never
