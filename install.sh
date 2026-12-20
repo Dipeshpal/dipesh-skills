@@ -188,6 +188,8 @@ rec_names=() rec_repos=() rec_paths=()
 if [[ -f "$src/recommended-skills.txt" ]]; then
   while read -r name repo path; do
     [[ -z "$name" || "$name" == \#* ]] && continue
+    # A Windows checkout with core.autocrlf=true has CRLF lines: drop the trailing \r.
+    repo="${repo%$'\r'}"; path="${path%$'\r'}"
     rec_names+=("$name"); rec_repos+=("$repo"); rec_paths+=("${path:-.}")
   done < "$src/recommended-skills.txt"
 fi
@@ -270,14 +272,16 @@ install_one() {  # name dir
   mkdir -p "$dir"
   if i=$(index_of "$name" "${own_names[@]}"); then
     rm -rf "${dir:?}/${name:?}"
-    cp -R "$(echo "$src"/plugins/*/skills/"$name")" "$dir/$name"
+    cp -R "$(echo "$src"/plugins/*/skills/"$name")" "$dir/$name" || return 1
     c="$(own_version "$name")"
     lock_set "$dir" "$name" shipyard "$c"
     echo "$c"
   elif i=$(index_of "$name" "${rec_names[@]}"); then
     co="$(fetch "${rec_repos[$i]}")" || { echo "warning: could not fetch ${rec_repos[$i]}, skipped $name" >&2; return 1; }
+    # Check the source before deleting the installed copy, so a bad path never leaves it empty.
+    [[ -d "$co/${rec_paths[$i]}" ]] || { echo "warning: ${rec_repos[$i]} has no ${rec_paths[$i]}, skipped $name" >&2; return 1; }
     rm -rf "${dir:?}/${name:?}"
-    cp -R "$co/${rec_paths[$i]}" "$dir/$name"
+    cp -R "$co/${rec_paths[$i]}" "$dir/$name" || return 1
     rm -rf "${dir:?}/${name:?}/.git"
     set_skill_name "$dir/$name" "$name"
     c="$(git -C "$co" rev-parse --short HEAD)"

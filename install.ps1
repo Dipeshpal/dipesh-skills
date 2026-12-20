@@ -107,8 +107,10 @@ try {
                 git clone --depth 1 --quiet "https://github.com/$($r.repo).git" $co 2>$null
                 if ($LASTEXITCODE -ne 0) { Write-Warning "could not fetch $($r.repo), skipped $name"; return $null }
             }
+            $from = Join-Path $co $r.path
+            if (-not (Test-Path $from)) { Write-Warning "$($r.repo) has no $($r.path), skipped $name"; return $null }
             if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
-            Copy-Item -Recurse (Join-Path $co $r.path) $dest
+            Copy-Item -Recurse $from $dest
             if (Test-Path (Join-Path $dest ".git")) { Remove-Item -Recurse -Force (Join-Path $dest ".git") }
             SetSkillName $dest $name
             $c = git -C $co rev-parse --short HEAD

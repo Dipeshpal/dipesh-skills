@@ -1,0 +1,4 @@
+# Keep LF in every checkout, Windows included (core.autocrlf=true would turn it into CRLF):
+# the shell scripts (install.sh, bc, mem, postinstall) then run as-is, and the installer
+# reads recommended-skills.txt without a stray carriage return on each line.
+* text=auto eol=lf
