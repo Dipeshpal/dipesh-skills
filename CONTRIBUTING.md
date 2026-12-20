@@ -1,4 +1,4 @@
-# Contributing to dipesh-skills
+# Contributing to shipyard
 
 Thanks for helping. This repo holds general-purpose [Agent Skills](https://docs.claude.com/en/docs/claude-code/skills) and the scripts that install them. Contributions of all sizes are welcome: bug reports, doc fixes, improvements to existing skills, new skills and new recommended third-party skills.
 

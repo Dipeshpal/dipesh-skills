@@ -1,14 +1,14 @@
-# dipesh-skills
+# shipyard
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-General-purpose [Agent Skills](https://docs.claude.com/en/docs/claude-code/skills) for software delivery. Not tied to any project, language or framework.
+Three agent skills for software delivery: plan the work, drive a real browser, and keep a memory the agent writes itself. They run in Claude Code, Codex and any agent that reads `SKILL.md`, and are not tied to any project, language or framework.
 
 | Skill | What it does |
 |---|---|
-| [`dipesh-task-planner-skill`](plugins/dipesh-task-planner-skill/skills/dipesh-task-planner-skill/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
-| [`dipesh-browser-control`](plugins/dipesh-browser-control/skills/dipesh-browser-control/SKILL.md) | Lets the agent drive a real browser through one CLI (`bc`): finds every installed browser and profile (Chrome, Edge, Brave, Vivaldi, Opera, Chromium, Firefox), uses a **copy** of the profile you pick or a standalone browser, runs on Playwright and sees into shadow DOM and iframes. It fills whole forms in one verified call, and can use a decision model (local **OpenJev-1.7B/4B**, local **Kev-0.6B browser-use**, or the hosted **Jev API**) to `ask` yes/choose/rate questions about the page or `act` (pick, execute, verify), with confidence thresholds and no silent guessing (ideas from [PlayJev](https://github.com/filedcom/playjev)). It learns site recipes and past mistakes into project-level or user-level memory linked from `CLAUDE.md` / `AGENTS.md`. |
-| [`dipesh-agent-memory`](plugins/dipesh-agent-memory/skills/dipesh-agent-memory/SKILL.md) | A memory the agent keeps and improves by itself across sessions, in plain Markdown: durable facts at the top of `MEMORY.md`, one thick notes file per subject, scripts for procedures it repeats, and `problems/` for unfinished work. Found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Project memory (`.agent-memory/`, can be committed for the team) and user memory (`~/.agent-memory/`). It looks back after long tasks and fixes wrong notes in place. Ideas and the search adapted from [mote](https://github.com/slavingia/mote) (MIT). |
+| [`task-planner`](plugins/task-planner/skills/task-planner/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
+| [`browser-control`](plugins/browser-control/skills/browser-control/SKILL.md) | Lets the agent drive a real browser through one CLI (`bc`): finds every installed browser and profile (Chrome, Edge, Brave, Vivaldi, Opera, Chromium, Firefox), uses a **copy** of the profile you pick or a standalone browser, runs on Playwright and sees into shadow DOM and iframes. It fills whole forms in one verified call, and can use a decision model (local **OpenJev-1.7B/4B**, local **Kev-0.6B browser-use**, or the hosted **Jev API**) to `ask` yes/choose/rate questions about the page or `act` (pick, execute, verify), with confidence thresholds and no silent guessing (ideas from [PlayJev](https://github.com/filedcom/playjev)). It learns site recipes and past mistakes into project-level or user-level memory linked from `CLAUDE.md` / `AGENTS.md`. |
+| [`agent-memory`](plugins/agent-memory/skills/agent-memory/SKILL.md) | A memory the agent keeps and improves by itself across sessions, in plain Markdown: durable facts at the top of `MEMORY.md`, one thick notes file per subject, scripts for procedures it repeats, and `problems/` for unfinished work. Found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Project memory (`.agent-memory/`, can be committed for the team) and user memory (`~/.agent-memory/`). It looks back after long tasks and fixes wrong notes in place. Ideas and the search adapted from [mote](https://github.com/slavingia/mote) (MIT). |
 
 ### Recommended third-party skills
 
@@ -27,13 +27,13 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 ### Claude Code plugin (recommended — gets updates)
 
 ```text
-/plugin marketplace add Dipeshpal/dipesh-skills
-/plugin install dipesh-task-planner-skill@dipesh-skills
-/plugin install dipesh-agent-memory@dipesh-skills
-/plugin install andrej-karpathy-skills@dipesh-skills   # recommended
-/plugin install ecc@dipesh-skills                       # recommended (ECC harness)
-/plugin install brag@dipesh-skills                      # recommended (/brag + /brag-slim)
-/plugin install unslop-ui@dipesh-skills                 # recommended (UI unslop)
+/plugin marketplace add Dipeshpal/shipyard
+/plugin install task-planner@shipyard
+/plugin install agent-memory@shipyard
+/plugin install andrej-karpathy-skills@shipyard   # recommended
+/plugin install ecc@shipyard                      # recommended (ECC harness)
+/plugin install brag@shipyard                     # recommended (/brag + /brag-slim)
+/plugin install unslop-ui@shipyard                # recommended (UI unslop)
 ```
 
 `unslop` (writing) ships no Claude plugin manifest, so get it with the script below. The `unslop-ui` plugin is heydamir's own plugin, whose skill is named `unslop`: if the writing `unslop` is also installed as a skill, run the UI one by its plugin-prefixed command (the `/` autocomplete lists it), because heydamir notes that a skill in `~/.claude/skills/unslop` takes the plain `/unslop`. The script install avoids this by naming it `unslop-ui`.
@@ -41,8 +41,8 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 ### skills.sh (`npx skills`)
 
 ```bash
-npx skills add Dipeshpal/dipesh-skills                                   # pick skills and agents interactively
-npx skills add Dipeshpal/dipesh-skills --skill dipesh-task-planner-skill # one skill
+npx skills add Dipeshpal/shipyard                                   # pick skills and agents interactively
+npx skills add Dipeshpal/shipyard --skill task-planner              # one skill
 ```
 
 Installs this pack's own skills only; use the script below for the recommended third-party ones and the ECC plugin.
@@ -50,10 +50,10 @@ Installs this pack's own skills only; use the script below for the recommended t
 ### Script (Claude Code, Codex, any agent that reads `SKILL.md` folders)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dipeshpal/dipesh-skills/main/install.sh | bash          # macOS / Linux / WSL / Git Bash
+curl -fsSL https://raw.githubusercontent.com/Dipeshpal/shipyard/main/install.sh | bash          # macOS / Linux / WSL / Git Bash
 ```
 ```powershell
-irm https://raw.githubusercontent.com/Dipeshpal/dipesh-skills/main/install.ps1 | iex                 # Windows PowerShell
+irm https://raw.githubusercontent.com/Dipeshpal/shipyard/main/install.ps1 | iex                 # Windows PowerShell
 ```
 
 Arrow-key menus walk you through it:
@@ -63,7 +63,7 @@ Arrow-key menus walk you through it:
 3. **Where**: user scope (`~/.<agent>/skills`), project scope (`./.<agent>/skills`, commit it for the team) or local scope (same, kept out of git).
 4. **Which skills**: a checkbox list of this pack plus the recommended skills (Space toggles, `a` all/none).
 
-Every install is recorded in `.dipesh-skills.lock` inside the skills dir (skill, source repo, commit). **Update** refreshes exactly what you installed, in every scope, and prints `old -> new` per skill. Skills with their own dependencies (browser control) also get those upgraded, using the choices made at setup.
+Every install is recorded in `.shipyard.lock` inside the skills dir (skill, source repo, commit). **Update** refreshes exactly what you installed, in every scope, and prints `old -> new` per skill. Skills with their own dependencies (browser control) also get those upgraded, using the choices made at setup.
 
 Non-interactive flags (append after `bash -s --` when piping from curl):
 
@@ -72,7 +72,7 @@ Non-interactive flags (append after `bash -s --` when piping from curl):
 ./install.sh --agent claude,codex          # one or more of claude (default) | codex | agents, or all
 ./install.sh --project | --local           # project scope / local scope (any agent)
 ./install.sh --dir ~/somewhere/skills      # any skills directory
-./install.sh dipesh-task-planner-skill     # only the named skill(s)
+./install.sh task-planner                  # only the named skill(s)
 ./install.sh --select                      # checkbox menu for skills only
 ./install.sh --no-recommended              # only this pack's own skills
 ./install.sh --only-recommended            # only the third-party ones
@@ -88,27 +88,31 @@ PowerShell takes the same choices as parameters: `-Action install|update|uninsta
 
 | | Claude Code | Codex / other local agents | Claude.ai, Claude desktop, Claude API |
 |---|---|---|---|
-| `dipesh-task-planner-skill` | ✅ (uses subagents) | ✅ (sequential fallback) | ✅ upload the zip from `--package` |
-| `dipesh-browser-control` | ✅ | ✅ needs a shell on the machine | ❌ the sandbox has no local browser, profiles or display |
-| `dipesh-agent-memory` | ✅ | ✅ needs a shell (Python 3) | ⚠️ runs, but the sandbox forgets the files between chats |
+| `task-planner` | ✅ (uses subagents) | ✅ (sequential fallback) | ✅ upload the zip from `--package` |
+| `browser-control` | ✅ | ✅ needs a shell on the machine | ❌ the sandbox has no local browser, profiles or display |
+| `agent-memory` | ✅ | ✅ needs a shell (Python 3) | ⚠️ runs, but the sandbox forgets the files between chats |
 | `karpathy-guidelines` | ✅ | ✅ | ✅ |
 | `unslop` | ✅ | ✅ | likely ✅: it bundles Python scripts, which the sandbox can run (untested) |
 | `unslop-ui` | ✅ | ✅ | ⚠️ the guidance works; live-site snapshots and story videos need Node, Playwright and FFmpeg (untested) |
 | `brag` / `brag-slim` | ✅ | ✅ needs a shell (Node, FFmpeg) | ❌ needs local video tooling |
 | `ecc` (plugin) | ✅ | ECC's own installer | ❌ |
 
-Plugin installs update with `/plugin marketplace update dipesh-skills`.
+Plugin installs update with `/plugin marketplace update shipyard`.
 
 ### Manual
 
-Copy `plugins/dipesh-task-planner-skill/skills/dipesh-task-planner-skill/` into `~/.claude/skills/` (or `<repo>/.claude/skills/`).
+Copy `plugins/task-planner/skills/task-planner/` into `~/.claude/skills/` (or `<repo>/.claude/skills/`).
 
 Restart the session after installing.
+
+### Renamed from `dipesh-skills`
+
+The pack and its skills were renamed in December 2026: `dipesh-skills` is now `shipyard`, and `dipesh-task-planner-skill`, `dipesh-browser-control` and `dipesh-agent-memory` are now `task-planner`, `browser-control` and `agent-memory`. GitHub redirects the old repo URL, so old links keep working. The install scripts move an older install over (lock file, skill folders and recorded names) the next time they run, and `bc` and `mem` keep using state written under the old names. Claude Code plugin installs are the one thing that needs a fresh start: `/plugin uninstall dipesh-task-planner-skill@dipesh-skills` (and the other two), then add this marketplace and install the new names.
 
 ## Use
 
 ```text
-/dipesh-task-planner-skill add CSV export to the reports page
+/task-planner add CSV export to the reports page
 ```
 
 or just describe the work in plain words — no ticket ID or formal spec needed. It triggers on new features, change requests, refactors, pasted tickets or user stories, "plan this task" / "break this down". Say "just plan it" to stop after the plan. Small tasks get a compressed version of the workflow; trivial ones skip it.
@@ -118,26 +122,26 @@ or just describe the work in plain words — no ticket ID or formal spec needed.
 Nothing to set up at install. Say "set up memory" in a project and the agent asks whether to keep it in the project (`.agent-memory/`, committed or git-ignored, your choice) or for you across projects (`~/.agent-memory/`), then offers to add a short pointer to `CLAUDE.md` / `AGENTS.md`. From then on it recalls before tasks and writes what it learns as it goes. You can also run it yourself:
 
 ```bash
-~/.claude/skills/dipesh-agent-memory/scripts/mem where              # what memory exists here
-~/.claude/skills/dipesh-agent-memory/scripts/mem recall deploy staging
-~/.claude/skills/dipesh-agent-memory/scripts/mem problems           # unfinished work
+~/.claude/skills/agent-memory/scripts/mem where              # what memory exists here
+~/.claude/skills/agent-memory/scripts/mem recall deploy staging
+~/.claude/skills/agent-memory/scripts/mem problems           # unfinished work
 ```
 
 The planner uses the memory when a project has one: it recalls in its "recall the repo" phase and looks back before the hand-over.
 
 ### Browser control setup
 
-Installing `dipesh-browser-control` through `install.sh` offers to run its one-time setup right away. Later, or after a plugin install, run:
+Installing `browser-control` through `install.sh` offers to run its one-time setup right away. Later, or after a plugin install, run:
 
 ```bash
-~/.claude/skills/dipesh-browser-control/scripts/bc setup      # or <project>/.claude/skills/...
+~/.claude/skills/browser-control/scripts/bc setup      # or <project>/.claude/skills/...
 ```
 
 The setup asks which browser profile to use (or a standalone browser), which step model to use (none, Jev API key, OpenJev-1.7B ≈3.5 GB, OpenJev-4B ≈8.4 GB, Kev-0.6B browser-use ≈1.5 GB) and where lessons go. The browser you pick there becomes the machine default.
 
 **One browser per project, asked once.** The choice is remembered per project (git root of the working directory). In a project the agent has used before, `bc start` opens that project's browser without asking. In a new project it asks you once, saves the answer, and never asks there again. So a work repo can use your work Chrome profile and a side project your personal Brave profile on the same machine. Change it any time with `bc use N` (this project) or `bc use N --default` (new projects); `bc profiles` shows which is which.
 
-Setup then installs Playwright (plus PyTorch/OpenJev if chosen) into `~/.dipesh-browser-control/venv` and downloads the model. It needs `python3`; [`uv`](https://docs.astral.sh/uv/) is used when present, and OpenJev needs Python 3.11+, which uv provides.
+Setup then installs Playwright (plus PyTorch/OpenJev if chosen) into `~/.shipyard-browser-control/venv` and downloads the model. It needs `python3`; [`uv`](https://docs.astral.sh/uv/) is used when present, and OpenJev needs Python 3.11+, which uv provides.
 
 ## Make it yours
 

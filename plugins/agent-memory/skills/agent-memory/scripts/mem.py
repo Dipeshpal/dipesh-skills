@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dipesh-agent-memory: a memory of plain Markdown files that the agent writes and searches itself.
+"""agent-memory: a memory of plain Markdown files that the agent writes and searches itself.
 
 Standard library only. Works on Linux, macOS and Windows (`python mem.py <command>` there).
 
@@ -29,8 +29,10 @@ SKIP_DIRS = {".git", "sessions", "node_modules", "__pycache__"}
 # Kept short so that its own words don't turn up in every search.
 MEMORY_SEED = "# Memory\n\n<!-- One durable fact per line, most important first: the top {budget} chars are read each session. -->\n\n"
 
-POINTER_BEGIN = "<!-- dipesh-agent-memory:begin -->"
-POINTER_END = "<!-- dipesh-agent-memory:end -->"
+POINTER_BEGIN = "<!-- agent-memory:begin -->"
+POINTER_END = "<!-- agent-memory:end -->"
+LEGACY_POINTER_BEGIN = "<!-- dipesh-agent-memory:begin -->"   # pointer blocks written before the rename
+LEGACY_POINTER_END = "<!-- dipesh-agent-memory:end -->"
 
 
 def die(msg):
@@ -200,14 +202,18 @@ def cmd_pointer(a):
         die("no memory yet: `mem init` first")
     path = Path(a.file)
     block = (f"{POINTER_BEGIN}\n## Agent memory\n"
-             f"{whose} a memory in `{shown}/` (skill: dipesh-agent-memory). At the start of a task, read "
+             f"{whose} a memory in `{shown}/` (skill: agent-memory). At the start of a task, read "
              f"the top of `MEMORY.md` and run `mem recall <words of the task>`. Lessons go into "
              f"`topics/<subject>/TOPIC.md`, unfinished work into `problems/`.\n{POINTER_END}\n")
     text = path.read_text(encoding="utf-8") if path.exists() else ""
-    if POINTER_BEGIN in text and POINTER_END in text:
-        s, e = text.index(POINTER_BEGIN), text.index(POINTER_END) + len(POINTER_END)
-        text = text[:s] + block.rstrip("\n") + text[e:]
-    else:
+    replaced = False
+    for begin, end in ((POINTER_BEGIN, POINTER_END), (LEGACY_POINTER_BEGIN, LEGACY_POINTER_END)):
+        if begin in text and end in text:
+            s, e = text.index(begin), text.index(end) + len(end)
+            text = text[:s] + block.rstrip("\n") + text[e:]
+            replaced = True
+            break
+    if not replaced:
         text = text + ("\n" if text and not text.endswith("\n\n") else "") + block
     path.write_text(text, encoding="utf-8")
     print(f"pointer written: {path}")

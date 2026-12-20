@@ -4,7 +4,7 @@ about: Something in a skill or the installer doesn't work
 labels: bug
 ---
 
-**Skill / script:** <!-- e.g. dipesh-browser-control, install.sh -->
+**Skill / script:** <!-- e.g. browser-control, install.sh -->
 **Agent:** <!-- Claude Code / Codex / other, with version -->
 **OS:** <!-- e.g. Ubuntu 24.04, macOS 15, Windows 11 -->
 

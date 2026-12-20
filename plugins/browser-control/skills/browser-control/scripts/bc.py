@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""dipesh-browser-control: drive the user's own browser (or a standalone one) with Playwright.
+"""browser-control: drive the user's own browser (or a standalone one) with Playwright.
 
 Entry point is stdlib-only so `setup` can run before any dependency exists; every command that
-needs Playwright re-executes itself inside the private venv at ~/.dipesh-browser-control/venv.
+needs Playwright re-executes itself inside the private venv at ~/.shipyard-browser-control/venv.
 
   bc setup [--scope user|project] [--yes]     detect browsers, choose profile + decision backend, install deps
   bc browsers                                  list detected browsers and profiles (JSON)
@@ -34,13 +34,19 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
-HOME = Path(os.environ.get("DIPESH_BC_HOME", Path.home() / ".dipesh-browser-control"))
+HOME = Path(os.environ.get("SHIPYARD_BC_HOME", Path.home() / ".shipyard-browser-control"))
+# Set up before the skill was renamed to browser-control: keep using that state (venv, models,
+# memory, browser choices) rather than silently starting over.
+LEGACY_HOME = Path.home() / ".dipesh-browser-control"
+if "SHIPYARD_BC_HOME" not in os.environ and not HOME.exists() and LEGACY_HOME.exists():
+    HOME = LEGACY_HOME
 VENV = HOME / "venv"
 CONFIG = HOME / "config.json"
 SECRETS = HOME / "secrets.json"
 STATE = HOME / "daemon.json"
 MODEL_STATE = HOME / "openjev.json"   # {pid, model} of the model server we started
-PROJECT_DIR = ".dipesh-browser-control"
+PROJECT_DIR = ".shipyard-browser-control"
+LEGACY_PROJECT_DIR = ".dipesh-browser-control"   # the per-project folder before the rename
 SYSTEM = {"linux": "Linux", "darwin": "Darwin", "win32": "Windows"}.get(sys.platform, "Linux")
 
 JEV_URL = "https://api.typesafe.ai/v1/systemone"
@@ -333,8 +339,9 @@ def memory_dir(start=None):
     """Nearest project memory (walking up from cwd), else the user-level one."""
     p = Path(start or os.getcwd()).resolve()
     for d in (p, *p.parents):
-        if (d / PROJECT_DIR / "memory").is_dir():
-            return d / PROJECT_DIR / "memory", "project"
+        for name in (PROJECT_DIR, LEGACY_PROJECT_DIR):
+            if (d / name / "memory").is_dir():
+                return d / name / "memory", "project"
     return HOME / "memory", "user"
 
 
@@ -342,7 +349,7 @@ def project_key(start=None):
     """The project a browser choice belongs to: the git root of cwd, else cwd itself."""
     p = Path(start or os.getcwd()).resolve()
     for d in (p, *p.parents):
-        if (d / ".git").exists() or (d / PROJECT_DIR).is_dir():
+        if (d / ".git").exists() or (d / PROJECT_DIR).is_dir() or (d / LEGACY_PROJECT_DIR).is_dir():
             return str(d)
     return str(p)
 
@@ -365,13 +372,15 @@ delete rules that turn out wrong.
 - Never submit payments, send messages, delete data or change account settings without the user's explicit go-ahead in this turn.
 """
 
-POINTER_BEGIN = "<!-- dipesh-browser-control:begin -->"
-POINTER_END = "<!-- dipesh-browser-control:end -->"
+POINTER_BEGIN = "<!-- browser-control:begin -->"
+POINTER_END = "<!-- browser-control:end -->"
+LEGACY_POINTER_BEGIN = "<!-- dipesh-browser-control:begin -->"   # pointer blocks written before the rename
+LEGACY_POINTER_END = "<!-- dipesh-browser-control:end -->"
 
 
 def pointer_block(mem):
     return (f"{POINTER_BEGIN}\n## Browser control memory\n"
-            f"Before any browser task run `bc recall <site>` (skill: dipesh-browser-control). Lessons live in "
+            f"Before any browser task run `bc recall <site>` (skill: browser-control). Lessons live in "
             f"`{mem}`: `rules.md` (all sites) and `sites/<domain>.md` (per site). After a mistake you had to "
             f"correct, or a multi-step flow that worked, record it with `bc learn` so it is not repeated.\n"
             f"{POINTER_END}\n")
@@ -381,10 +390,14 @@ def link_instruction_file(path, mem):
     path = Path(path)
     text = path.read_text() if path.exists() else ""
     block = pointer_block(mem)
-    if POINTER_BEGIN in text:
-        start, end = text.index(POINTER_BEGIN), text.index(POINTER_END) + len(POINTER_END)
-        text = text[:start] + block.rstrip("\n") + text[end:]
-    else:
+    replaced = False
+    for begin, end in ((POINTER_BEGIN, POINTER_END), (LEGACY_POINTER_BEGIN, LEGACY_POINTER_END)):
+        if begin in text and end in text:
+            start, stop = text.index(begin), text.index(end) + len(end)
+            text = text[:start] + block.rstrip("\n") + text[stop:]
+            replaced = True
+            break
+    if not replaced:
         text = text + ("\n" if text and not text.endswith("\n\n") else "") + block
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
@@ -543,7 +556,7 @@ def cmd_refresh():
     """After a skill update: upgrade dependencies with the choices saved at setup. No questions."""
     cfg = load_json(CONFIG, None)
     if not cfg:
-        print("dipesh-browser-control is not set up yet; nothing to refresh (run: bc setup)")
+        print("browser-control is not set up yet; nothing to refresh (run: bc setup)")
         return
     backend = cfg.get("backend", "agent")
     need_openjev = is_local(backend)
@@ -571,14 +584,14 @@ def cmd_setup(a):
     assume = True if a.yes else None
     HOME.mkdir(parents=True, exist_ok=True)
     cfg = load_json(CONFIG, {})
-    print("dipesh-browser-control setup\n")
+    print("browser-control setup\n")
 
     # 1. scope of the learning memory
     scope = a.scope
     if not scope:
         scope = "user" if a.yes else ["user", "project"][menu(
             "Where should browser lessons (memory, rules) be kept?",
-            ["User level, shared by every project  (~/.dipesh-browser-control/memory)",
+            ["User level, shared by every project  (~/.shipyard-browser-control/memory)",
              f"This project only                    ({Path.cwd() / PROJECT_DIR / 'memory'})"])]
 
     # 2. which browser / profile
@@ -693,7 +706,7 @@ def browser_choices():
 
 
 def match_choice(choices, spec):
-    """A number from `bc profiles`, or any text that matches one label (e.g. 'brave', 'chrome dipesh')."""
+    """A number from `bc profiles`, or any text that matches one label (e.g. 'brave', 'chrome work')."""
     if _norm(spec) == "default":
         default = (load_json(CONFIG, {}) or {}).get("browser")
         hit = [i for i, c in enumerate(choices) if same_browser(c, default)]
@@ -2053,7 +2066,7 @@ def main():
     s.add_argument("--yes", action="store_true", help="no questions: user scope, standalone browser, agent backend")
     s.add_argument("--refresh", action="store_true", help="upgrade dependencies with the saved choices (used by updates)")
     s = sp.add_parser("start")
-    s.add_argument("--use", help="browser/profile for this task: a number from `bc profiles` or text like 'chrome dipesh'")
+    s.add_argument("--use", help="browser/profile for this task: a number from `bc profiles` or text like 'chrome work'")
     s.add_argument("--remember", action="store_true", help="with --use: also make it the default for new projects")
     s.add_argument("--once", action="store_true", help="don't save the choice for this project (default if none given)")
     s.add_argument("--no-wait", action="store_true", help="don't wait for the model to finish loading")

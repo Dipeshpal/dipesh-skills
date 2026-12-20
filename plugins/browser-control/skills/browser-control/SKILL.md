@@ -1,9 +1,9 @@
 ---
-name: dipesh-browser-control
+name: browser-control
 description: "Control a real web browser from the terminal — the user's own Chrome / Edge / Brave / Vivaldi / Opera / Chromium / Firefox profile (logged-in sessions) or a clean standalone browser — via Playwright, with an optional local OpenJev or hosted Jev model suggesting each step, and a memory that learns site recipes and past mistakes. Use whenever a task needs a browser: open or read a web page that needs login or JavaScript, fill or submit a form, click through a web app, check a dashboard, download something, test a local web app in a real browser, scrape a page the user can see, or \"do X on <website> for me\" — even if the user doesn't say \"browser\". Also use when the user asks to set up, reconfigure or troubleshoot browser control."
 ---
 
-# Dipesh Browser Control
+# Browser Control
 
 Drive a browser with one CLI, `bc`, that keeps the browser open between commands. You look
 at the page (`bc snapshot`), act on numbered elements (`bc click 12`), and look again.
@@ -24,7 +24,7 @@ user's terminal. The setup is interactive, so suggest `! <path>/scripts/bc setup
   browser steps only). Local models install PyTorch and download the weights once;
 - it asks whether lessons are kept **per project** or **for the user**, and adds a pointer
   to `CLAUDE.md` / `AGENTS.md` so future sessions read them;
-- it installs every dependency into a private venv, `~/.dipesh-browser-control/venv`.
+- it installs every dependency into a private venv, `~/.shipyard-browser-control/venv`.
 
 For an unattended setup use `bc setup --yes`, which picks the standalone browser, no
 model and user-level memory. Choose explicitly with `--browser "Chrome: profile \"Work\""`
@@ -197,8 +197,8 @@ Learn when:
 - the user corrected you (rule if it applies everywhere, pitfall if only to that site).
 
 Don't learn one-off page content, secrets, personal data or anything the user wouldn't
-want written to a file. Memory goes to `<repo>/.dipesh-browser-control/memory/` when the
-project has one, otherwise to `~/.dipesh-browser-control/memory/`. `bc status` shows which.
+want written to a file. Memory goes to `<repo>/.shipyard-browser-control/memory/` when the
+project has one, otherwise to `~/.shipyard-browser-control/memory/`. `bc status` shows which.
 Project memory is plain Markdown the team can commit. If a lesson turns out wrong, edit or
 delete it in `rules.md` / `sites/<domain>.md` directly.
 
@@ -217,12 +217,12 @@ The browser may hold the user's real logged-in sessions (bank, email, work tools
 
 | Symptom | Fix |
 |---|---|
-| `browser did not start` | read `~/.dipesh-browser-control/daemon.log`; on Linux a missing library → `bc setup --with-deps` |
+| `browser did not start` | read `~/.shipyard-browser-control/daemon.log`; on Linux a missing library → `bc setup --with-deps` |
 | profile browser fails to start | the same copied profile is already open, or the binary moved: rerun `bc setup` |
 | logged out in the copy | `bc stop && bc resync` (re-copies the real profile). Older versions launched with `--password-store=basic`, so the browser couldn't read the profile's cookies: update, then resync once |
 | `fill` says ambiguous / no matching label | the label differs from the field name: use the exact label from `bc snapshot`, or `bc type/select/toggle REF` |
 | `act` exit 2 (low confidence) | the instruction is vague or several elements fit: name the element more precisely, or act by ref yourself |
 | setup failed mid-download | choices are saved: `bc setup --refresh` resumes (downloads continue from the cache) |
 | `model server exited while loading` | the log tail is printed; usually out of memory → pick a smaller model in `bc setup` |
-| `OpenJev server is not up` | the model is still loading (first start can take a minute): see `~/.dipesh-browser-control/openjev.log` |
+| `OpenJev server is not up` | the model is still loading (first start can take a minute): see `~/.shipyard-browser-control/openjev.log` |
 | Firefox profile misbehaves | Playwright drives its own Firefox build, so newer profiles can refuse it. Pick a Chromium browser or standalone |

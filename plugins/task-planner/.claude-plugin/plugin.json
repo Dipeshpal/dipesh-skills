@@ -1,6 +1,6 @@
 {
-  "name": "dipesh-task-planner-skill",
-  "version": "1.2.0",
+  "name": "task-planner",
+  "version": "2.0.0",
   "description": "Plan-first workflow for any non-trivial coding task: understand, recall the repo, ask, plan once, execute in parallel waves, verify, hand over.",
   "author": { "name": "Dipesh Paul" },
   "license": "MIT",

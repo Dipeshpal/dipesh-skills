@@ -4,14 +4,14 @@ Install, update or remove the skills in this pack plus the recommended third-par
 
   .\install.ps1                                   # numbered menus (install / update / uninstall / list)
   .\install.ps1 -Action install -Agent claude,codex -Scope project   # or -Agent all
-  .\install.ps1 -Action install -Dir C:\path\to\skills -Skills dipesh-task-planner-skill
+  .\install.ps1 -Action install -Dir C:\path\to\skills -Skills task-planner
   .\install.ps1 -Action update                    # every skill installed by this script, every scope
   .\install.ps1 -Action uninstall -Skills unslop
   .\install.ps1 -Action list
   -NoRecommended / -OnlyRecommended limit the set.
 
 Remote one-liner:
-  irm https://raw.githubusercontent.com/Dipeshpal/dipesh-skills/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/Dipeshpal/shipyard/main/install.ps1 | iex
 Needs git on PATH.
 #>
 param(
@@ -24,10 +24,11 @@ param(
     [switch]$OnlyRecommended
 )
 $ErrorActionPreference = "Stop"
-$RepoUrl = if ($env:DIPESH_SKILLS_REPO) { $env:DIPESH_SKILLS_REPO } else { "https://github.com/Dipeshpal/dipesh-skills.git" }
-$Lock = ".dipesh-skills.lock"   # name <TAB> source <TAB> commit <TAB> date
+$RepoUrl = if ($env:SHIPYARD_REPO) { $env:SHIPYARD_REPO } else { "https://github.com/Dipeshpal/shipyard.git" }
+$Lock = ".shipyard.lock"   # name <TAB> source <TAB> commit <TAB> date
+$LegacyLock = ".dipesh-skills.lock"   # what the lock was called before the pack was renamed to shipyard
 $env:GIT_TERMINAL_PROMPT = "0"
-$Work = Join-Path ([IO.Path]::GetTempPath()) ("dipesh-skills-" + [guid]::NewGuid())
+$Work = Join-Path ([IO.Path]::GetTempPath()) ("shipyard-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $Work | Out-Null
 $Interactive = ($Action -eq "")
 
@@ -98,7 +99,7 @@ try {
         if ($Own.ContainsKey($name)) {
             if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
             Copy-Item -Recurse $Own[$name] $dest
-            LockSet $d $name "dipesh-skills" $ownCommit; return $ownCommit
+            LockSet $d $name "shipyard" $ownCommit; return $ownCommit
         }
         if ($Rec.Contains($name)) {
             $r = $Rec[$name]; $co = Join-Path $Work ($r.repo -replace '/', '__')
@@ -115,10 +116,31 @@ try {
         }
         Write-Warning "unknown skill $name"; return $null
     }
+    # Installs made before the rename recorded the old lock file and the old skill names. Move them
+    # over, so update/uninstall keep working instead of reporting unknown skills.
+    function MigrateLegacy($d) {
+        if (-not $d -or -not (Test-Path $d)) { return }
+        $lockFile = Join-Path $d $Lock
+        $legacyFile = Join-Path $d $LegacyLock
+        if (-not (Test-Path $lockFile) -and (Test-Path $legacyFile)) { Move-Item $legacyFile $lockFile }
+        if (-not (Test-Path $lockFile)) { return }
+        $map = @{ "dipesh-task-planner-skill" = "task-planner"; "dipesh-browser-control" = "browser-control"; "dipesh-agent-memory" = "agent-memory" }
+        foreach ($old in $map.Keys) {
+            $oldDir = Join-Path $d $old; $newDir = Join-Path $d $map[$old]
+            if ((Test-Path $oldDir) -and -not (Test-Path $newDir)) { Move-Item $oldDir $newDir }
+        }
+        $changed = $false
+        $rows = foreach ($line in @(Get-Content $lockFile | Where-Object { $_ })) {
+            $parts = $line -split "`t"
+            if ($map.ContainsKey($parts[0])) { $parts[0] = $map[$parts[0]]; $changed = $true }
+            $parts -join "`t"
+        }
+        if ($changed) { Set-Content -Path $lockFile -Value @($rows) }
+    }
     function Scopes {
         $dirs = foreach ($a in "claude", "codex", "agents") { SkillsDir $a "user"; SkillsDir $a "project" }
         if ($Dir) { $dirs += $Dir }
-        $dirs | Select-Object -Unique | Where-Object { Test-Path (Join-Path $_ $Lock) }
+        $dirs | Select-Object -Unique | ForEach-Object { MigrateLegacy $_; if (Test-Path (Join-Path $_ $Lock)) { $_ } }
     }
     function Wanted($n) { ($Skills.Count -eq 0) -or ($Skills -contains $n) }
     # Recommended Claude Code plugins (whole plugins, not skill folders), installed through the
@@ -185,6 +207,7 @@ try {
             }
             $ok = 0; $setupOffered = @()
             foreach ($Target in $Targets) {
+                MigrateLegacy $Target
                 foreach ($n in $list) {
                     if (-not (Wanted $n) -or $plugins -contains $n) { continue }
                     $c = InstallOne $n $Target

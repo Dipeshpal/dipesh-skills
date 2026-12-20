@@ -18,11 +18,12 @@
 #   ./install.sh --list              -> show installed skills, scope and version
 #   ./install.sh --package [<skill>..] -> build dist/<skill>.zip for upload to Claude.ai / the Claude API
 # Remote one-liner (same flags after `bash -s --`):
-#   curl -fsSL https://raw.githubusercontent.com/Dipeshpal/dipesh-skills/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Dipeshpal/shipyard/main/install.sh | bash
 set -euo pipefail
 
-REPO_URL="${DIPESH_SKILLS_REPO:-https://github.com/Dipeshpal/dipesh-skills.git}"
-LOCK=".dipesh-skills.lock"   # per skills dir: name <TAB> source <TAB> commit <TAB> date
+REPO_URL="${SHIPYARD_REPO:-https://github.com/Dipeshpal/shipyard.git}"
+LOCK=".shipyard.lock"   # per skills dir: name <TAB> source <TAB> commit <TAB> date
+LEGACY_LOCK=".dipesh-skills.lock"   # what the lock was called before the pack was renamed to shipyard
 export GIT_TERMINAL_PROMPT=0   # fail fast instead of prompting for credentials
 agent=claude      # comma list of claude | codex | agents (or all) -> ~/.<agent>/skills or ./.<agent>/skills
 scope=user        # user | project | local
@@ -271,7 +272,7 @@ install_one() {  # name dir
     rm -rf "${dir:?}/${name:?}"
     cp -R "$(echo "$src"/plugins/*/skills/"$name")" "$dir/$name"
     c="$(own_version "$name")"
-    lock_set "$dir" "$name" dipesh-skills "$c"
+    lock_set "$dir" "$name" shipyard "$c"
     echo "$c"
   elif i=$(index_of "$name" "${rec_names[@]}"); then
     co="$(fetch "${rec_repos[$i]}")" || { echo "warning: could not fetch ${rec_repos[$i]}, skipped $name" >&2; return 1; }
@@ -287,12 +288,33 @@ install_one() {  # name dir
   fi
 }
 
+# Installs made before the rename recorded the old lock file and the old skill names. Move them
+# over, so update/uninstall keep working instead of reporting unknown skills.
+migrate_legacy() {  # dir
+  local d=$1 old new
+  [[ -d $d ]] || return 0
+  if [[ ! -f "$d/$LOCK" && -f "$d/$LEGACY_LOCK" ]]; then mv "$d/$LEGACY_LOCK" "$d/$LOCK"; fi
+  [[ -f "$d/$LOCK" ]] || return 0
+  for old in dipesh-task-planner-skill dipesh-browser-control dipesh-agent-memory; do
+    case $old in
+      dipesh-task-planner-skill) new=task-planner ;;
+      dipesh-browser-control) new=browser-control ;;
+      *) new=agent-memory ;;
+    esac
+    [[ -d "$d/$old" && ! -e "$d/$new" ]] && mv "$d/$old" "$d/$new"
+    if awk -F'\t' -v o="$old" '$1 == o { found = 1 } END { exit !found }' "$d/$LOCK"; then
+      awk -F'\t' -v o="$old" -v n="$new" 'BEGIN { OFS = "\t" } $1 == o { $1 = n } { print }' "$d/$LOCK" > "$d/$LOCK.tmp" && mv "$d/$LOCK.tmp" "$d/$LOCK"
+    fi
+  done
+}
+
 # Skills dirs this script has installed into (those holding a lock file).
 scopes() {
   local d a seen=" " dirs=()
   for a in claude codex agents; do dirs+=("$(skills_dir $a user)" "$(skills_dir $a project)"); done
   [[ $target_set -eq 1 ]] && dirs+=("${targets[@]}")
   for d in "${dirs[@]}"; do
+    migrate_legacy "$d"
     [[ -f "$d/$LOCK" && $seen != *" $d "* ]] && { echo "$d"; seen+="$d "; }
   done
   return 0
@@ -327,6 +349,7 @@ do_install() {
   fi
   local setup_offered=" "
   for target in "${targets[@]}"; do
+  migrate_legacy "$target"
   for n in "${list[@]}"; do
     wanted "$n" || continue
     index_of "$n" ${plugin_names[@]+"${plugin_names[@]}"} >/dev/null && continue
@@ -500,7 +523,7 @@ do_package() {
     else python3 -c 'import shutil,sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2], sys.argv[3])' "$out/$n" "$stage" "$n"; fi
     echo "packaged $n -> $out/$n.zip"
   done
-  echo "Upload in Claude.ai: Settings > Capabilities > Skills. Skills that run local programs (dipesh-browser-control) don't work in Claude.ai's sandbox."
+  echo "Upload in Claude.ai: Settings > Capabilities > Skills. Skills that run local programs (browser-control) don't work in Claude.ai's sandbox."
 }
 
 case $action in

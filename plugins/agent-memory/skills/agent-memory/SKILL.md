@@ -1,9 +1,9 @@
 ---
-name: dipesh-agent-memory
+name: agent-memory
 description: "A memory the agent keeps and improves by itself across sessions, in plain Markdown files: durable facts at the top of MEMORY.md, one thick notes file per subject, scripts for procedures it repeats, and open problems for unfinished work — found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Use at the start of any non-trivial task in a project that has `.agent-memory/` or when the user has a `~/.agent-memory/`; after a long task (about 8+ tool calls) to look back and keep what is worth keeping; when work stops half done; and whenever the user says \"remember this\", \"note that\", \"don't make that mistake again\", \"what do you know about X\", \"set up memory\", \"learn from this\" or corrects you. Skip for one-off questions."
 ---
 
-# Dipesh Agent Memory
+# Agent Memory
 
 The agent gets better by editing a few plain files, not by loading more into every prompt.
 It writes what it learns where the next session will find it, searches instead of listing,
