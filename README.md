@@ -6,9 +6,9 @@ Three agent skills for software delivery: plan the work, drive a real browser, a
 
 | Skill | What it does |
 |---|---|
-| [`shipyard-task-planner`](plugins/shipyard-task-planner/skills/shipyard-task-planner/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
-| [`shipyard-browser-control`](plugins/shipyard-browser-control/skills/shipyard-browser-control/SKILL.md) | Lets the agent drive a real browser through one CLI (`bc`): finds every installed browser and profile (Chrome, Edge, Brave, Vivaldi, Opera, Chromium, Firefox), uses a **copy** of the profile you pick or a standalone browser, runs on Playwright and sees into shadow DOM and iframes. It fills whole forms in one verified call, and can use a decision model (local **OpenJev-1.7B/4B**, local **Kev-0.6B browser-use**, or the hosted **Jev API**) to `ask` yes/choose/rate questions about the page or `act` (pick, execute, verify), with confidence thresholds and no silent guessing (ideas from [PlayJev](https://github.com/filedcom/playjev)). It learns site recipes and past mistakes into project-level or user-level memory linked from `CLAUDE.md` / `AGENTS.md`. |
-| [`shipyard-memories`](plugins/shipyard-memories/skills/shipyard-memories/SKILL.md) | A memory the agent keeps and improves by itself across sessions, in plain Markdown: durable facts at the top of `MEMORY.md`, one thick notes file per subject, scripts for procedures it repeats, and `problems/` for unfinished work. Found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Project memory (`.shipyard-memories/`, can be committed for the team) and user memory (`~/.shipyard-memories/`). It looks back after long tasks and fixes wrong notes in place. Ideas and the search adapted from [mote](https://github.com/slavingia/mote) (MIT). |
+| [`shipyard-task-planner`](plugins/shipyard/skills/shipyard-task-planner/SKILL.md) | Plan-first workflow for any non-trivial coding task. Takes a requirement from idea to verified, documented code: understand → recall the repo → ask doubts → **one plan, one approval** → docs alongside code → execute in parallel waves (subagents where available) → full verification → hand over with a manual test checklist. Never commits/pushes until asked; never destroys data. |
+| [`shipyard-browser-control`](plugins/shipyard/skills/shipyard-browser-control/SKILL.md) | Lets the agent drive a real browser through one CLI (`bc`): finds every installed browser and profile (Chrome, Edge, Brave, Vivaldi, Opera, Chromium, Firefox), uses a **copy** of the profile you pick or a standalone browser, runs on Playwright and sees into shadow DOM and iframes. It fills whole forms in one verified call, and can use a decision model (local **OpenJev-1.7B/4B**, local **Kev-0.6B browser-use**, or the hosted **Jev API**) to `ask` yes/choose/rate questions about the page or `act` (pick, execute, verify), with confidence thresholds and no silent guessing (ideas from [PlayJev](https://github.com/filedcom/playjev)). It learns site recipes and past mistakes into project-level or user-level memory linked from `CLAUDE.md` / `AGENTS.md`. |
+| [`shipyard-memories`](plugins/shipyard/skills/shipyard-memories/SKILL.md) | A memory the agent keeps and improves by itself across sessions, in plain Markdown: durable facts at the top of `MEMORY.md`, one thick notes file per subject, scripts for procedures it repeats, and `problems/` for unfinished work. Found by search (`mem recall`), never loaded whole, so the cost follows what is recalled, not what is known. Project memory (`.shipyard-memories/`, can be committed for the team) and user memory (`~/.shipyard-memories/`). It looks back after long tasks and fixes wrong notes in place. Ideas and the search adapted from [mote](https://github.com/slavingia/mote) (MIT). |
 
 ### Recommended third-party skills
 
@@ -28,14 +28,14 @@ Installed by `install.sh` alongside the pack (skip with `--no-recommended`). Lis
 
 ```text
 /plugin marketplace add Dipeshpal/shipyard
-/plugin install shipyard-task-planner@shipyard
-/plugin install shipyard-browser-control@shipyard
-/plugin install shipyard-memories@shipyard
+/plugin install shipyard@shipyard                 # all three skills in one install
 /plugin install andrej-karpathy-skills@shipyard   # recommended
 /plugin install ecc@shipyard                      # recommended (ECC harness)
 /plugin install brag@shipyard                     # recommended (/brag + /brag-slim)
 /plugin install unslop-ui@shipyard                # recommended (UI unslop)
 ```
+
+`shipyard` is one plugin carrying all three skills: `shipyard-task-planner`, `shipyard-browser-control` and `shipyard-memories`. One install brings the whole set.
 
 `unslop` (writing) ships no Claude plugin manifest, so get it with the script below. The `unslop-ui` plugin is heydamir's own plugin, whose skill is named `unslop`: if the writing `unslop` is also installed as a skill, run the UI one by its plugin-prefixed command (the `/` autocomplete lists it), because heydamir notes that a skill in `~/.claude/skills/unslop` takes the plain `/unslop`. The script install avoids this by naming it `unslop-ui`.
 
@@ -102,9 +102,25 @@ Plugin installs update with `/plugin marketplace update shipyard`.
 
 ### Manual
 
-Copy `plugins/shipyard-task-planner/skills/shipyard-task-planner/` into `~/.claude/skills/` (or `<repo>/.claude/skills/`).
+Copy the folders under `plugins/shipyard/skills/` into `~/.claude/skills/` (or `<repo>/.claude/skills/`). Each of `shipyard-task-planner`, `shipyard-browser-control` and `shipyard-memories` is one of those folders.
 
 Restart the session after installing.
+
+### Upgrading from the three separate plugins
+
+Until version 3 the three skills were three separate Claude Code plugins. They are now one plugin, `shipyard`, with the same three skills inside it, so a single install brings all of them.
+
+If you installed the old plugins, move over once:
+
+```text
+/plugin uninstall shipyard-task-planner@shipyard
+/plugin uninstall shipyard-browser-control@shipyard
+/plugin uninstall shipyard-memories@shipyard
+/plugin marketplace update shipyard
+/plugin install shipyard@shipyard
+```
+
+The skill names did not change, so anything that calls `shipyard-task-planner`, `shipyard-browser-control` or `shipyard-memories` keeps working. Skill folders installed with `install.sh` or `npx skills` are unaffected: those routes always installed the three skills together.
 
 ### Renamed twice, in December 2026
 
