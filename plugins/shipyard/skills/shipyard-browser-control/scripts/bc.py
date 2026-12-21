@@ -10,7 +10,8 @@ needs Playwright re-executes itself inside the private venv at ~/.shipyard-brows
   bc start [--use N|TEXT [--remember]] [--once]  run this project's browser; --use picks (and saves) it
   bc use N|TEXT [--default] | resync [N|TEXT]  change this project's browser (or the default) / re-copy a profile
   bc stop [--keep-model] | status              stop browser (+ model server) / show state
-  bc open URL | back | reload                  navigate the active tab
+  bc forget [--all]                            delete copied profiles (cookies, saved logins)
+  bc open URL [--allow-file] | back | reload   navigate the active tab (http/https only by default)
   bc snapshot [--text N]                       page text + numbered interactive elements
   bc click REF | type REF TEXT [--enter] | select REF VALUE | toggle REF on|off
   bc press KEY [--ref REF] | scroll up|down | screenshot PATH | eval JS | tabs | tab N | wait SECONDS
@@ -57,7 +58,10 @@ MODELS = {
     "kev-0.6b": ("arbazsiddiqui/kev-0.6b-browser-use", "~1.5 GB, tiny and fastest (~80 ms), browser steps only, less accurate"),
 }
 KEV_BASE = "jaredpalmer/kev-0.6b"   # the kev-0.6b adapter sits on this base model
-KEV_PKG = "kev[serve] @ git+https://github.com/jaredpalmer/kev"   # not on PyPI (the `kev` there is another project)
+# Not on PyPI (the `kev` there is another project), so it comes from GitHub — pinned to a commit, because a
+# branch head would let upstream change what runs on the user's machine between installs. Bump deliberately.
+KEV_SHA = "293cfc6955b49602666c45cfba6f61c0d9379f9d"
+KEV_PKG = f"kev[serve] @ git+https://github.com/jaredpalmer/kev@{KEV_SHA}"
 
 
 def is_local(backend):
@@ -125,6 +129,49 @@ def domain_of(url_or_domain):
     s = url_or_domain.strip()
     host = urllib.parse.urlparse(s if "://" in s else "https://" + s).hostname or s
     return host.removeprefix("www.").lower()
+
+
+WEB_SCHEMES = {"http", "https"}
+
+
+def safe_url(raw, allow_file=False):
+    """Only web URLs reach the browser. file:// reads local files, javascript:/data: run code outside the page's
+    origin, and chrome:// touches browser internals — and these strings are often typed by an agent that just read
+    them off a page, so the page's own content must not be able to pick one."""
+    s = (raw or "").strip()
+    if not s:
+        raise ValueError("no URL given")
+    if "://" not in s and not s.lower().startswith(("javascript:", "data:", "file:", "about:", "chrome:", "view-source:")):
+        s = "https://" + s
+    u = urllib.parse.urlparse(s)
+    scheme = (u.scheme or "").lower()
+    if scheme in WEB_SCHEMES and u.hostname:
+        return s
+    if scheme == "file" and allow_file:
+        return s
+    raise ValueError(f"refusing to open a {scheme or 'relative'} URL: bc opens http and https only "
+                     f"(pass --allow-file for a local file:// page)")
+
+
+# Command arguments that can hold a password, a form value, page text or JS. A failed command is written to the
+# learning log and printed by `bc recall`, so only the shape of these is kept.
+SECRET_ARGS = {"text", "value", "js", "body", "label"}
+
+
+def redact_args(cmd, args):
+    if os.environ.get("BC_LOG_VALUES") == "1":   # opt-in, for debugging bc itself with no secrets in play
+        return args
+
+    def scrub(value, key=None):
+        if key in SECRET_ARGS:
+            return f"<redacted {len(value)} chars>" if isinstance(value, str) else f"<redacted {key}>"
+        if isinstance(value, list):
+            return [scrub(x) for x in value]
+        if isinstance(value, dict):
+            return {k: scrub(x, k) for k, x in value.items()}
+        return value
+
+    return {k: scrub(v, k) for k, v in (args or {}).items()}
 
 
 # ---------------------------------------------------------------- menus (arrow keys on a tty, numbers otherwise)
@@ -302,9 +349,36 @@ def clone_target(browser_id, profile_dir):
     return HOME / "profiles" / f"{browser_id}-{safe}"
 
 
-def clone_profile(browser, profile_dir):
-    """Copy a profile (minus caches) to our own user-data-dir. The real profile is only read."""
+def copy_notice(browser, profile_dir=None):
+    """What a profile copy actually is, spelled out before it is made."""
+    dst = browser.get("user_data_dir") or clone_target(browser["id"], profile_dir or browser.get("profile_dir", ""))
+    return (f"Copying {browser.get('label') or browser.get('id')} to {dst}.\n"
+            "The copy holds the profile's cookies and saved logins, and bc keeps the browser's access to your OS "
+            "keychain so those logins still work — that is what makes a copied profile useful, and it means "
+            "anything that can read the copy can act as you on those sites.\n"
+            "The real profile is only read; the copy is made owner-only (0700 directories, 0600 files) and "
+            "`bc forget` deletes it.")
+
+
+def harden_tree(root):
+    """A copy of a logged-in profile is a credential store: keep it to the owning user."""
+    if SYSTEM == "Windows":
+        return   # POSIX modes mean nothing on NTFS; the source profile's ACLs come along with the copy
+    for path in [root, *Path(root).rglob("*")]:
+        try:
+            if path.is_symlink():
+                continue
+            path.chmod(0o700 if path.is_dir() else 0o600)
+        except OSError:
+            pass
+
+
+def clone_profile(browser, profile_dir, confirm=False):
+    """Copy a profile (minus caches) to our own user-data-dir. The real profile is only read.
+    Only runs with confirm=True: the copy is a copy of the user's logins, so the user says yes first."""
     dst = clone_target(browser["id"], profile_dir)
+    if not confirm:
+        die(copy_notice(browser, profile_dir) + "\nNothing was copied. Re-run with --copy-profile to confirm.")
     done = {"files": 0, "bytes": 0, "shown": 0.0}
 
     def copy(src, dst_file, **kw):  # copy2 + a live "files / MB" counter
@@ -321,15 +395,22 @@ def clone_profile(browser, profile_dir):
     ignore = shutil.ignore_patterns(*CACHE_DIRS, "Singleton*", "lock", ".parentlock", "parent.lock", "*.tmp")
     if dst.exists():
         shutil.rmtree(dst)
+    (HOME / "profiles").mkdir(parents=True, exist_ok=True)
+    if SYSTEM != "Windows":
+        try:
+            (HOME / "profiles").chmod(0o700)
+        except OSError:
+            pass
     if browser["engine"] == "chromium":
         src_root = Path(browser["data_dir"])
-        dst.mkdir(parents=True)
+        dst.mkdir(parents=True, mode=0o700)
         shutil.copy2(src_root / "Local State", dst / "Local State")
         shutil.copytree(src_root / profile_dir, dst / profile_dir, ignore=ignore, ignore_dangling_symlinks=True,
                         copy_function=copy)
     else:
         shutil.copytree(profile_dir, dst, ignore=ignore, ignore_dangling_symlinks=True, copy_function=copy)
-    print(f"\r  copied {done['files']} files, {done['bytes'] / 1e6:.0f} MB (caches skipped)")
+    harden_tree(dst)
+    print(f"\r  copied {done['files']} files, {done['bytes'] / 1e6:.0f} MB (caches skipped, owner-only)")
     return dst
 
 
@@ -415,8 +496,14 @@ def log_event(mem, event):
     mem = Path(mem)
     mem.mkdir(parents=True, exist_ok=True)
     event = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), **event}
-    with open(mem / "log.jsonl", "a") as f:
+    path = mem / "log.jsonl"
+    with open(path, "a") as f:
         f.write(json.dumps(event) + "\n")
+    if SYSTEM != "Windows":   # URLs and page state from a logged-in site: keep it to the user
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
 
 
 def cmd_learn(a):
@@ -564,7 +651,10 @@ def cmd_refresh():
     need_openjev = is_local(backend)
     br = cfg.get("browser", {})
     if br.get("mode") == "profile" and not Path(br["user_data_dir"]).exists():  # an interrupted first setup
-        clone_profile({"id": br["id"], "engine": br["engine"], "data_dir": br["source_data_dir"]}, br["profile_dir"])
+        print(copy_notice(br))
+        clone_profile({"id": br["id"], "engine": br["engine"], "data_dir": br["source_data_dir"],
+                       "label": br.get("label"), "user_data_dir": br.get("user_data_dir")},
+                      br["profile_dir"], confirm=True)
     ensure_venv(need_openjev)
     pip_install("--upgrade", "playwright>=1.47")
     engines = {"chromium"} if cfg["browser"]["mode"] == "standalone" else set()
@@ -608,11 +698,13 @@ def cmd_setup(a):
     cfg["browser"] = choices[sel]
     copy_from = None
     if cfg["browser"]["mode"] == "profile":
-        print(f"\nYour real profile is never opened by automation: it is copied (without caches) to "
-              f"{cfg['browser']['user_data_dir']} and the copy is used, logins included."
-              + (" On Windows, Chrome 127+ encrypts cookies per app, so you may need to log in once in the copy."
+        print("\n" + copy_notice(cfg["browser"]) + "\n"
+              + ("On Windows, Chrome 127+ encrypts cookies per app, so you may need to log in once in the copy. "
                  if SYSTEM == "Windows" else "")
-              + " Re-copy any time with `bc resync`.\n")
+              + "Re-copy any time with `bc resync`.\n")
+        if not yes_no(f"Copy {cfg['browser']['label']} and drive the copy?", assume=True if a.browser else assume):
+            die("nothing copied. Pick a fresh profile or the standalone browser: "
+                "bc setup --browser \"standalone\"")
         copy_from = cfg["browser"]
     cfg["headless"] = bool(a.headless)
 
@@ -645,7 +737,8 @@ def cmd_setup(a):
         engines.add("firefox")
     steps = []
     if copy_from:
-        steps.append((f"Copy {copy_from['label']} (read-only, caches skipped)", lambda: clone_for(copy_from)))
+        steps.append((f"Copy {copy_from['label']} (read-only, caches skipped)",
+                      lambda: clone_for(copy_from, confirm=True)))
     steps.append(("Create the Python environment (" + str(VENV) + ")", lambda: ensure_venv(need_openjev)))
     steps.append(("Install Playwright", lambda: pip_install("playwright>=1.47")))
     for e in sorted(engines):
@@ -660,7 +753,8 @@ def cmd_setup(a):
     save_json(CONFIG, cfg)  # before the slow part, so a failed download can resume with `bc setup --refresh`
     run_steps(steps)
 
-    # 5. memory + instruction-file pointers
+    # 5. memory + a pointer other agent sessions can read. Editing an agent's own config file is the user's call:
+    # it happens only on an explicit yes here, or with --link-instructions.
     mem = (Path.cwd() / PROJECT_DIR / "memory") if scope == "project" else HOME / "memory"
     init_memory(mem)
     if scope == "project":
@@ -668,14 +762,19 @@ def cmd_setup(a):
                 [Path.cwd() / "AGENTS.md"]
         shown_mem = f"{PROJECT_DIR}/memory"
     else:
-        files = [Path.home() / ".claude/CLAUDE.md", Path.home() / ".codex/AGENTS.md"]
+        files = [f for f in (Path.home() / ".claude/CLAUDE.md", Path.home() / ".codex/AGENTS.md")
+                 if f.parent.is_dir()]   # only agents that are actually installed on this machine
         shown_mem = str(mem)
     print()
-    if yes_no("Add a short pointer to the memory in " + ", ".join(str(f) for f in files)
-              + " so every agent session reads it?", assume=assume):
+    link = a.link_instructions or (not a.yes and yes_no(
+        "Add a short pointer to the memory in " + ", ".join(str(f) for f in files)
+        + " so every agent session reads it?", assume=None))
+    if link:
         for f in files:
             link_instruction_file(f, shown_mem)
             print(f"linked {f}")
+    elif files:
+        print("left your agent instruction files alone. To add the pointer: bc setup --link-instructions")
     if not getattr(a, "refresh", False):  # the browser picked here is also this project's choice
         cfg.setdefault("projects", {})[project_key()] = cfg["browser"]
     save_json(CONFIG, cfg)
@@ -724,9 +823,11 @@ def match_choice(choices, spec):
     die(f"{'no' if not hits else 'more than one'} browser matches {spec!r}. Options:\n{listing}")
 
 
-def clone_for(br):
+def clone_for(br, confirm=False):
     if br.get("mode") == "profile":
-        clone_profile({"id": br["id"], "engine": br["engine"], "data_dir": br["source_data_dir"]}, br["profile_dir"])
+        clone_profile({"id": br["id"], "engine": br["engine"], "data_dir": br["source_data_dir"],
+                       "label": br.get("label"), "user_data_dir": br.get("user_data_dir")},
+                      br["profile_dir"], confirm=confirm)
 
 
 def same_browser(x, y):
@@ -760,8 +861,10 @@ def cmd_use(a):
     choices = browser_choices()
     br = choices[match_choice(choices, a.choice)]
     if br.get("mode") == "profile" and not Path(br["user_data_dir"]).exists():
+        if not getattr(a, "copy_profile", False):
+            die(copy_notice(br) + "\nNothing was copied. Re-run with --copy-profile to confirm.")
         print(f"copying {br['label']} …")
-        clone_for(br)
+        clone_for(br, confirm=True)
     if a.default:
         cfg["browser"] = br
         save_json(CONFIG, cfg)
@@ -781,8 +884,32 @@ def cmd_resync(a):
         die("resync only applies to a browser profile (it re-copies your real profile)")
     if same_browser((load_json(STATE, None) or {}).get("browser"), br) and call("ping", quiet_fail=True):
         die("that profile is open right now: bc stop first")
-    clone_for(br)
+    if not getattr(a, "copy_profile", False):
+        die(copy_notice(br) + "\nNothing was copied. Re-run with --copy-profile to confirm.")
+    clone_for(br, confirm=True)
     print(f"re-copied {br['label']} to {br['user_data_dir']}")
+
+
+def cmd_forget(a):
+    """Delete copied profiles: they hold cookies and saved logins, and nothing else needs them."""
+    cfg = load_json(CONFIG, {})
+    running = (load_json(STATE, None) or {}).get("browser") or {}
+    if a.all:
+        targets = sorted(p for p in (HOME / "profiles").glob("*") if p.is_dir())
+    else:
+        br = project_browser(cfg) or cfg.get("browser") or {}
+        if br.get("mode") != "profile":
+            die("this project's browser is not a profile copy; nothing to forget (--all clears every copy)")
+        targets = [Path(br["user_data_dir"])]
+    if any(same_browser(running, {"mode": "profile", "user_data_dir": str(t)}) for t in targets):
+        die("that copy is open right now: bc stop first")
+    for t in targets:
+        if t.exists():
+            shutil.rmtree(t)
+            print(f"deleted {t}")
+        else:
+            print(f"already gone: {t}")
+    print("the logins in those copies are gone with them; `bc start` copies the real profile again, after asking.")
 
 
 def cmd_browsers(a):
@@ -851,8 +978,13 @@ SNAPSHOT_JS = r"""
     const tag = el.tagName.toLowerCase(), role = roleOf(el);
     const item = {ref: n, tag, role, label: labelOf(el).slice(0, 120)};
     const ctx = contextOf(el); if (ctx) item.context = ctx;
+    // A password field's value is never read: it would land in the snapshot output, in the agent's context and,
+    // with a decision model configured, in that model's request. Only the fact that something is typed is reported.
+    const secret = tag === 'input' && ((el.getAttribute('type') || '').toLowerCase() === 'password' ||
+                   (el.getAttribute('autocomplete') || '').toLowerCase().includes('password'));
+    if (secret) item.secret = true;
     if (tag === 'a' && el.getAttribute('href')) item.href = el.getAttribute('href').slice(0, 120);
-    if (['textbox', 'searchbox', 'spinbutton', 'combobox', 'slider'].includes(role) && tag !== 'select')
+    if (!secret && ['textbox', 'searchbox', 'spinbutton', 'combobox', 'slider'].includes(role) && tag !== 'select')
       item.value = (el.isContentEditable ? el.innerText : (el.value || '')).slice(0, 80);
     if (tag === 'input' && el.type && !['text', 'checkbox', 'radio', 'submit', 'button'].includes(el.type)) item.input = el.type;
     if (tag === 'select') { item.value = el.selectedOptions[0]?.label || ''; item.options = [...el.options].slice(0, 40).map(o => o.label); }
@@ -862,6 +994,7 @@ SNAPSHOT_JS = r"""
     else if (el.hasAttribute('aria-checked')) state.push(el.getAttribute('aria-checked') === 'true' ? 'checked' : 'unchecked');
     if (el.hasAttribute('aria-expanded')) state.push(el.getAttribute('aria-expanded') === 'true' ? 'expanded' : 'collapsed');
     if (el.getAttribute('aria-selected') === 'true') state.push('selected');
+    if (secret && el.value) state.push('filled');
     if (el.required || el.getAttribute('aria-required') === 'true') state.push('required');
     if (el.getAttribute('aria-invalid') === 'true' || (el.matches && el.matches('input:invalid,textarea:invalid,select:invalid') && el.value)) state.push('invalid');
     if (state.length) item.state = state;
@@ -1079,8 +1212,8 @@ class Daemon:
         before = p.url
         extra = {}
         if cmd == "open":
-            url = args["url"] if "://" in args["url"] else "https://" + args["url"]
-            p.goto(url, wait_until="domcontentloaded", timeout=45000)
+            p.goto(safe_url(args["url"], allow_file=bool(args.get("allow_file"))),
+                   wait_until="domcontentloaded", timeout=45000)
         elif cmd == "back":
             p.go_back(wait_until="domcontentloaded")
         elif cmd == "reload":
@@ -1105,10 +1238,19 @@ class Daemon:
                     if step["op"] in ("type", "select", "check", "uncheck"):
                         try:  # evidence for verification, read before anything re-renders
                             el = self.loc(step["ref"])
-                            out["checked_after" if step["op"] in ("check", "uncheck") else "value_after"] = (
-                                el.is_checked() if step["op"] in ("check", "uncheck") else
-                                el.evaluate("e => e.tagName === 'SELECT' ? (e.selectedOptions[0]?.label || '') : "
-                                            "(e.isContentEditable ? e.innerText : e.value)"))
+                            if step["op"] in ("check", "uncheck"):
+                                out["checked_after"] = el.is_checked()
+                            else:
+                                ev = el.evaluate(
+                                    "e => e.type === 'password' ? {secret: true, filled: !!e.value} : "
+                                    "{value: e.tagName === 'SELECT' ? (e.selectedOptions[0]?.label || '') : "
+                                    "(e.isContentEditable ? e.innerText : e.value)}")
+                                if ev.get("secret"):   # a password field: report that it is filled, not what is in it
+                                    out["value_after"] = "(hidden: password field)"
+                                    out["filled_after"] = bool(ev.get("filled"))
+                                    out["value"] = "(hidden)"
+                                else:
+                                    out["value_after"] = ev.get("value")
                         except Exception:
                             pass
                     done.append(out)
@@ -1184,7 +1326,8 @@ def daemon_main():
                 if req.get("memory") and cmd not in ("ping", "snapshot", "model"):
                     try:
                         log_event(req["memory"], {"type": "error", "domain": domain_of(d.page.url or ""),
-                                                  "url": d.page.url, "action": cmd, "args": args, "error": msg})
+                                                  "url": d.page.url, "action": cmd,
+                                                  "args": redact_args(cmd, args), "error": msg})
                     except Exception:
                         pass
             raw = json.dumps(body).encode()
@@ -1363,8 +1506,11 @@ def cmd_start(a):
             call("stop", quiet_fail=True)
             time.sleep(1)
         if want.get("mode") == "profile" and not Path(want["user_data_dir"]).exists():
+            if not getattr(a, "copy_profile", False):
+                die(copy_notice(want) + "\nNothing was copied. Re-run with --copy-profile to confirm, "
+                    f"or pick a fresh or standalone browser: bc profiles")
             print(f"first use of {want['label']}: copying it (read-only) …")
-            clone_for(want)
+            clone_for(want, confirm=True)
         if a.use and not a.once:
             remember_project_browser(cfg, want)
         if a.remember:
@@ -1431,10 +1577,14 @@ def describe(e):
     """One-line element description shared by the printed snapshot and model requests."""
     s = f"[{e['ref']}] {e['role']} \"{e['label']}\""
     for k in ("value", "options", "href", "input"):
+        if k == "value" and e.get("secret"):
+            continue
         if k in e and e[k] not in ("", None):
             s += f" {k}={json.dumps(e[k])}"
     if e.get("state"):
         s += " (" + ", ".join(e["state"]) + ")"
+    if e.get("secret"):
+        s += " [password field: value never read]"
     if e.get("context"):
         s += f" in [{e['context']}]"
     if e.get("frame"):
@@ -1635,6 +1785,8 @@ def act_once(instruction, value=None, key=None, min_conf=0.65, verify=0.5):
     same = lambda x, y: x.rstrip("/").split("#")[0] == y.rstrip("/").split("#")[0]
     if "value_after" in step and value is not None and _norm(step["value_after"]) == _norm(value):
         how, p = "value is in the field", 1.0
+    elif step.get("filled_after") and value is not None:
+        how, p = "password field is filled (its value is never read)", 1.0
     elif "checked_after" in step and step["checked_after"] == (op == "CHECK"):
         how, p = "control has the requested state", 1.0
     elif op == "CLICK" and href and res["navigated"] and same(res["url"], href):
@@ -1649,7 +1801,8 @@ def act_once(instruction, value=None, key=None, min_conf=0.65, verify=0.5):
             # here was flaky: after "Click Add a comment" no comment exists yet, so the model hesitates.
             how, p = "page responded to the click", 1.0
         else:  # nothing visible changed, or a type/select that didn't stick: let the model judge
-            recent = [{"action": f"{op} {describe(el)}" + (f' with "{value}"' if value is not None else ""),
+            shown = '"<hidden>"' if el.get("secret") else f'"{value}"'
+            recent = [{"action": f"{op} {describe(el)}" + (f" with {shown}" if value is not None else ""),
                        "url_before": s["url"], "url_after": res["url"], "page_changed": changed}]
             how, p = "model check of the recent action", ask_yes(
                 f"The most recent action accomplished this instruction: {instruction}", s=after, recent=recent)["probability"]
@@ -2013,7 +2166,8 @@ def cmd_suggest(a):
 # Everyday browser commands skip argparse (building ~30 sub-parsers costs ~90 ms on every call).
 FAST = {
     "click": ["ref:int"], "type": ["ref:int", "text", "--enter"], "select": ["ref:int", "value"],
-    "toggle": ["ref:int", "state"], "press": ["key", "--ref:int"], "scroll": ["dir"], "open": ["url"],
+    "toggle": ["ref:int", "state"], "press": ["key", "--ref:int"], "scroll": ["dir"],
+    "open": ["url", "--allow-file"],
     "back": [], "reload": [], "tabs": [], "tab": ["n:int"], "wait": ["seconds:float"], "eval": ["js"],
     "screenshot": ["path", "--full"], "snapshot": ["--text:int"],
 }
@@ -2067,8 +2221,12 @@ def main():
     s.add_argument("--with-deps", action="store_true", help="Linux: also apt-install Playwright system libraries")
     s.add_argument("--yes", action="store_true", help="no questions: user scope, standalone browser, agent backend")
     s.add_argument("--refresh", action="store_true", help="upgrade dependencies with the saved choices (used by updates)")
+    s.add_argument("--link-instructions", action="store_true",
+                   help="add the memory pointer to CLAUDE.md / AGENTS.md (never done without this or a yes)")
     s = sp.add_parser("start")
     s.add_argument("--use", help="browser/profile for this task: a number from `bc profiles` or text like 'chrome work'")
+    s.add_argument("--copy-profile", action="store_true",
+                   help="confirm copying a real profile (its cookies and saved logins) on first use")
     s.add_argument("--remember", action="store_true", help="with --use: also make it the default for new projects")
     s.add_argument("--once", action="store_true", help="don't save the choice for this project (default if none given)")
     s.add_argument("--no-wait", action="store_true", help="don't wait for the model to finish loading")
@@ -2076,12 +2234,19 @@ def main():
     s = sp.add_parser("use")
     s.add_argument("choice", help="number from `bc profiles` or matching text")
     s.add_argument("--default", action="store_true", help="set the machine-wide default instead of this project's")
-    sp.add_parser("resync").add_argument("choice", nargs="?", help="which profile (default: the default one)")
+    s.add_argument("--copy-profile", action="store_true", help="confirm copying that profile's cookies and logins")
+    s = sp.add_parser("resync")
+    s.add_argument("choice", nargs="?", help="which profile (default: the default one)")
+    s.add_argument("--copy-profile", action="store_true", help="confirm re-copying the real profile")
+    s = sp.add_parser("forget")
+    s.add_argument("--all", action="store_true", help="delete every copied profile, not just this project's")
     s = sp.add_parser("stop")
     s.add_argument("--keep-model", action="store_true", help="leave the model server running for the next task")
     for name in ("browsers", "status", "back", "reload", "tabs", "_daemon"):
         sp.add_parser(name)
-    sp.add_parser("open").add_argument("url")
+    s = sp.add_parser("open")
+    s.add_argument("url")
+    s.add_argument("--allow-file", action="store_true", help="also allow file:// URLs (http/https only otherwise)")
     s = sp.add_parser("snapshot")
     s.add_argument("--text", type=int, default=3000, help="max characters of page text")
     sp.add_parser("click").add_argument("ref", type=int)
@@ -2141,6 +2306,7 @@ def main():
     a = ap.parse_args()
 
     local = {"setup": cmd_setup, "browsers": cmd_browsers, "learn": cmd_learn, "recall": cmd_recall,
+             "forget": cmd_forget,
              "stop": cmd_stop, "status": cmd_status, "resync": cmd_resync, "profiles": cmd_profiles, "use": cmd_use, "suggest": cmd_suggest,
              "ask": cmd_ask, "act": cmd_act, "fill": cmd_fill, "do": cmd_do, "auto": cmd_auto}
     if a.cmd in local:
