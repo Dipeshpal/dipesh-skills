@@ -25,6 +25,7 @@ Commit messages: short imperative subject (`Add X`, `Fix Y`), body explaining *w
 .claude-plugin/marketplace.json      Claude Code plugin marketplace (lists every plugin)
 plugins/<plugin>/.claude-plugin/     plugin manifest
 plugins/<plugin>/skills/<skill>/     the skill: SKILL.md plus optional scripts/, references/
+skills/shipyard-recommended/         skills.sh-only skill that runs the installers for the recommended set
 recommended-skills.txt               third-party skills the installers fetch
 install.sh / install.ps1             installers (Linux/macOS/WSL and Windows)
 ```
@@ -47,7 +48,7 @@ The installers pick up any `plugins/*/skills/*` folder automatically.
 
 ### Recommending a third-party skill
 
-Add one line to `recommended-skills.txt`: `<skill-name> <github owner/repo> <path inside repo>` (`.` for the repo root), and a row to the README table. Only recommend actively maintained, permissively licensed skills you have tried.
+Add one line to `recommended-skills.txt`: `<skill-name> <github owner/repo> <path inside repo>` (`.` for the repo root), a row to the README table and a row to the table in `skills/shipyard-recommended/SKILL.md` (what `npx skills` users see). Only recommend actively maintained, permissively licensed skills you have tried.
 
 ## Testing
 
