@@ -9,3 +9,4 @@ unslop-ui           heydamir/unslop                   skills/unslop
 brag                latent-spaces/brag                skills/brag
 brag-slim           latent-spaces/brag                skills/brag-slim
 archify             tt-a1i/archify                    archify
+archify-pr          tt-a1i/archify                    archify-pr

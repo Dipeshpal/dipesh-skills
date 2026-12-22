@@ -1,6 +1,6 @@
 ---
 name: shipyard-recommended
-description: "Installs the third-party skills the shipyard pack recommends (karpathy-guidelines, unslop, unslop-ui, brag, brag-slim, archify) and the ECC Claude Code plugin, for people who installed shipyard with `npx skills add Dipeshpal/shipyard`, which can only fetch skills stored in the shipyard repo itself. Use when the user asks to install, add, update or check the shipyard recommended skills, says \"install the recommended skills\", or has just installed shipyard through skills.sh and wants the rest. Skip when they already ran shipyard's install.sh / install.ps1, which installs these itself."
+description: "Installs the third-party skills the shipyard pack recommends (karpathy-guidelines, unslop, unslop-ui, brag, brag-slim, archify, archify-pr) and the ECC Claude Code plugin, for people who installed shipyard with `npx skills add Dipeshpal/shipyard`, which can only fetch skills stored in the shipyard repo itself. Use when the user asks to install, add, update or check the shipyard recommended skills, says \"install the recommended skills\", or has just installed shipyard through skills.sh and wants the rest. Skip when they already ran shipyard's install.sh / install.ps1, which installs these itself."
 ---
 
 # Shipyard recommended skills
@@ -19,6 +19,7 @@ work later, and installs ECC through the `claude` CLI.
 | `brag` | latent-spaces/brag | launch video of the project; about 16 MB, needs Node.js 22+, FFmpeg, `npx hyperframes` |
 | `brag-slim` | latent-spaces/brag | one-file version of `brag` |
 | `archify` | tt-a1i/archify (Apache-2.0) | ideas, plans or code as interactive diagrams; about 27 MB, needs Node.js, Chrome for SVG export |
+| `archify-pr` | tt-a1i/archify (Apache-2.0) | diagrams of a branch, diff or pull request; needs `archify` installed beside it |
 | `ecc` (plugin) | affaan-m/ECC | Claude Code only: agents, skills, hooks, rules |
 
 ## Steps

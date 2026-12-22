@@ -24,7 +24,7 @@ Optional, by other authors, listed in [`recommended-skills.txt`](recommended-ski
 | `unslop` | [theclaymethod/unslop](https://github.com/theclaymethod/unslop) | Cleans up AI-sounding writing. |
 | `unslop-ui` | [heydamir/unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Turns vibecoded, AI-looking UI into a designed interface. Upstream it is also named `unslop`, so the scripts install it as `unslop-ui` and change only the `name:` line of its `SKILL.md`. Snapshots and story videos need Playwright and FFmpeg. |
 | `brag`, `brag-slim` | [latent-spaces/brag](https://github.com/latent-spaces/brag) | A short launch video of the project you just built. `brag` (≈16 MB) needs Node.js 22+, FFmpeg and `npx hyperframes`; `brag-slim` is one file and uses what the machine has. |
-| `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) (Apache-2.0) | Turns an idea, plan or codebase into an interactive diagram: architecture, workflow, sequence, ERD and more. ≈27 MB, needs Node.js; SVG export uses Chrome. |
+| `archify`, `archify-pr` | [tt-a1i/archify](https://github.com/tt-a1i/archify) (Apache-2.0) | Turns an idea, plan or codebase into an interactive diagram: architecture, workflow, sequence, ERD and more. `archify-pr` diagrams what a branch or pull request changes and needs `archify` beside it. ≈27 MB, needs Node.js; SVG export uses Chrome. |
 | `ecc` (Claude Code plugin) | [affaan-m/ECC](https://github.com/affaan-m/ECC) | Agents, skills, hooks and rules for Claude Code. Other agents: use ECC's own installer. |
 
 ## Install
@@ -42,7 +42,7 @@ Pick one. Restart your agent session afterwards.
 /plugin install unslop-ui@shipyard                # recommended
 ```
 
-Update with `/plugin marketplace update shipyard`. `unslop` and `archify` have no plugin, so install them with the script. heydamir's plugin names its skill `unslop`; if the writing `unslop` is also installed, call the UI one by its plugin-prefixed command.
+Update with `/plugin marketplace update shipyard`. `unslop`, `archify` and `archify-pr` have no plugin, so install them with the script. heydamir's plugin names its skill `unslop`; if the writing `unslop` is also installed, call the UI one by its plugin-prefixed command.
 
 ### 2. skills.sh
 
@@ -109,7 +109,7 @@ Copy the folders under `plugins/shipyard/skills/` into `~/.claude/skills/` (or `
 | `unslop` | ✅ | ✅ | likely ✅ (bundled Python, untested) |
 | `unslop-ui` | ✅ | ✅ | ⚠️ guidance works; snapshots and videos need Node, Playwright, FFmpeg (untested) |
 | `brag` / `brag-slim` | ✅ | ✅ needs a shell (Node, FFmpeg) | ❌ needs local video tools |
-| `archify` | ✅ | ✅ needs Node.js | ⚠️ untested |
+| `archify` / `archify-pr` | ✅ | ✅ needs Node.js | ⚠️ untested |
 | `ecc` (plugin) | ✅ | ECC's own installer | ❌ |
 
 ## Use
